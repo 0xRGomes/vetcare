@@ -1,6 +1,6 @@
 # ADR-011 — Itens da arquitetura adiados e ajustes em relação ao protótipo
 
-- **Status:** Proposta — implementada na Etapa 2, aguardando validação do grupo
+- **Status:** Aceito
 - **Data:** 10/11/2026
 - **Origem:** Implementação da Etapa 2 do VetCare.
 

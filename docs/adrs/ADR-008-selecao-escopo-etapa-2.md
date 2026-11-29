@@ -1,6 +1,6 @@
 # ADR-008 — Seleção do escopo funcional da Etapa 2
 
-- **Status:** Proposta — aguardando validação do grupo
+- **Status:** Aceito
 - **Data:** 08/11/2026
 - **Origem:** Discussão de planejamento da Etapa 2 do VetCare.
 
@@ -10,9 +10,9 @@ A Etapa 2 exige implementar aproximadamente 30% dos requisitos funcionais do Vet
 
 O objetivo é entregar um fluxo operacional integrado, evitando a implementação de funcionalidades isoladas e priorizando dependências importantes entre componentes.
 
-O documento de arquitetura da Etapa 1 sustenta o total de 17 requisitos, sua associação aos componentes e a identificação de quatro componentes críticos. A exigência de aproximadamente 30% para a Etapa 2, o recorte abaixo e seu estado de validação são informações de planejamento fornecidas pelo responsável pelo projeto, complementares ao documento histórico.
+O documento de arquitetura da Etapa 1 sustenta o total de 17 requisitos, sua associação aos componentes e a identificação de quatro componentes críticos. A exigência de aproximadamente 30% para a Etapa 2 e o recorte inicial abaixo são informações de planejamento fornecidas pelo responsável pelo projeto, complementares ao documento histórico.
 
-## Decisão proposta
+## Proposta inicial
 
 O recorte inicial contempla:
 
@@ -32,7 +32,7 @@ O fluxo esperado é:
 4. Agendamento de consulta com um profissional.
 5. Visualização da consulta na agenda.
 
-Os cinco requisitos constituem uma proposta de implementação; este registro não os apresenta como implementados.
+Os cinco requisitos compunham a proposta inicial de implementação.
 
 ## Justificativa
 
@@ -72,11 +72,10 @@ A implementação deverá continuar respeitando as decisões arquiteturais aceit
 - O módulo financeiro não será implementado nesse incremento.
 - A manutenção completa de usuários e profissionais ficará fora do escopo.
 - Algumas funcionalidades dependerão de dados previamente preparados.
-- O grupo ainda precisará confirmar a seleção e os critérios de aceite.
 
 ## Estado da decisão
 
-O recorte foi discutido e proposto em **08/11/2026**. A proposta já foi compartilhada com o grupo, mas ainda não existe confirmação formal dos demais integrantes. Portanto, o status permanece **Proposta — aguardando validação do grupo**, até que exista confirmação.
+O recorte inicial foi discutido e proposto em **08/11/2026**. O grupo aprovou o escopo final de seis requisitos.
 
 A data registrada representa o momento em que a proposta foi formulada, não a data de criação do arquivo.
 
@@ -103,12 +102,9 @@ Em **10/11/2026** os seis requisitos foram implementados no repositório. A list
 
 As tecnologias adotadas e os desvios em relação à arquitetura da Etapa 1 estão registrados nas ADRs [009](ADR-009-tecnologias-de-implementacao.md), [010](ADR-010-detalhamento-da-autenticacao.md) e [011](ADR-011-itens-adiados-e-ajustes-de-interface.md).
 
-A implementação e esta revisão não alteram o estado da decisão: a confirmação formal do grupo continua pendente.
-
 ## Notas e pontos para revisão
 
 - O planejamento denomina o REQ 06 **Manter profissional**. O Quadro 5 do documento de arquitetura (seção 10.3, página 33) utiliza **Manter veterinário**, enquanto a seção 4.3 utiliza **Gestão de Profissionais** e descreve médicos veterinários. As denominações foram explicitadas sem alterar o requisito histórico.
-- A seleção e os critérios de aceite permanecem pendentes de confirmação do grupo. Não foram registradas aprovações, reuniões ou avaliações formais de alternativas além das informações fornecidas pelo responsável pelo projeto.
 
 ## Referências
 
