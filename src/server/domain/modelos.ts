@@ -18,6 +18,7 @@ export interface Usuario {
   ativo: boolean;
   tentativasFalhas: number;
   bloqueadoAte: string | null;
+  versaoSessao: number;
   /** Preenchido quando o usuário é um veterinário da clínica. */
   profissionalId: number | null;
   /** A senha atual foi gerada pelo administrador e precisa ser trocada no próximo acesso. */
@@ -36,6 +37,7 @@ export interface Sessao {
   profissionalId: number | null;
   /** Enquanto for true, o usuário só pode definir a própria senha. */
   trocarSenha: boolean;
+  versaoSessao?: number;
 }
 
 export interface EventoDeAuditoria {
@@ -46,6 +48,7 @@ export interface EventoDeAuditoria {
 
 export interface Profissional {
   id: number;
+  ativo: boolean;
   nome: string;
   crmv: string;
   especialidade: string;

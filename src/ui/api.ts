@@ -10,7 +10,7 @@ export class ErroApi extends Error {
   }
 }
 
-export async function api<T>(caminho: string, opcoes: { metodo?: "GET" | "POST" | "PUT" | "DELETE"; corpo?: unknown } = {}): Promise<T> {
+export async function api<T>(caminho: string, opcoes: { metodo?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; corpo?: unknown } = {}): Promise<T> {
   let resposta: Response;
   try {
     resposta = await fetch(caminho, {

@@ -24,7 +24,7 @@ export interface UsuarioRepository {
   buscarPorProfissional(profissionalId: number): Usuario | null;
   criar(dados: DadosUsuario, senhaHash: string): number;
   atualizar(id: number, dados: DadosUsuario): void;
-  definirAtivo(id: number, ativo: boolean): void;
+  definirAtivo(id: number, ativo: boolean, preservarBloqueio?: boolean): void;
   definirSenha(id: number, senhaHash: string, provisoria: boolean): void;
   administradoresAtivos(): number;
 }
@@ -42,8 +42,18 @@ export interface AuditoriaRepository {
 }
 
 export interface ProfissionalRepository {
-  listar(): Profissional[];
-  buscarPorId(id: number): Profissional | null;
+  listar(incluirInativos?: boolean): Profissional[];
+  buscarPorId(id: number, incluirInativos?: boolean): Profissional | null;
+  buscarPorCrmv(crmv: string): Profissional | null;
+  criar(dados: DadosProfissional): number;
+  atualizar(id: number, dados: DadosProfissional): void;
+  definirAtivo(id: number, ativo: boolean): void;
+}
+
+export type DadosProfissional = Omit<Profissional, "id" | "ativo">;
+
+export interface TransacaoRepository {
+  executar<T>(operacao: () => T): T;
 }
 
 export type DadosTutor = Omit<Tutor, "id" | "criadoEm">;
@@ -76,12 +86,16 @@ export interface FiltroAgenda {
 
 export interface ConsultaRepository {
   listar(filtro: FiltroAgenda): ConsultaDetalhada[];
+  listarFuturasDoProfissional(profissionalId: number, hoje: string, horaAtual: string): ConsultaDetalhada[];
   /** Horários ativos (não cancelados) de um profissional em uma data. */
   horariosOcupados(profissionalId: number, data: string): string[];
-  existeParaAnimal(animalId: number, data: string, hora: string): boolean;
+  horariosOcupadosDoAnimal(animalId: number, data: string): string[];
   /** Lança ErroDeConflito se o horário do profissional já estiver ocupado. */
   criar(dados: Omit<Consulta, "id" | "status">, criadoPor: number, criadoEm: string): number;
   buscarPorId(id: number): ConsultaDetalhada | null;
+  cancelar(id: number): boolean;
+  temConsultasProtegidasDoProfissional(profissionalId: number, aPartirDe: string, hora: string): boolean;
+  temConsultasProtegidasForaDoHorario(profissionalId: number, aPartirDe: string, hora: string, dias: number[], horaInicio: string, horaFim: string): boolean;
   cancelarFuturasDoTutor(tutorId: number, aPartirDe: string, hora: string): number;
   cancelarFuturasDoAnimal(animalId: number, aPartirDe: string, hora: string): number;
 }

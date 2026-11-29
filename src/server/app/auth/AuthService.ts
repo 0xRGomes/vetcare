@@ -57,6 +57,7 @@ export class AuthService {
       perfil: usuario.perfil,
       profissionalId: usuario.profissionalId,
       trocarSenha: usuario.senhaProvisoria,
+      versaoSessao: usuario.versaoSessao,
     };
     return { token: await this.sessoes.abrir(sessao), sessao };
   }

@@ -2,8 +2,9 @@
 // Executar com: npm test
 
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { montarServicos, type Servicos } from "@/server/app/container";
+import { gradeDiaria } from "@/ui/telas/gradeDiaria";
 import type { Sessao } from "@/server/domain/modelos";
 import type { Relogio } from "@/server/domain/repositorios";
 import { abrirBanco } from "@/server/infra/db/conexao";
@@ -13,6 +14,7 @@ import { carregarDadosIniciais, SENHA_DE_DEMONSTRACAO } from "@/server/infra/db/
 const relogio: Relogio = { agora: () => ({ data: "2026-11-10", hora: "07:00", instante: new Date("2026-11-10T10:00:00Z") }) };
 const AMANHA = "2026-11-11";
 
+let db: ReturnType<typeof abrirBanco>;
 let s: Servicos;
 let recepcao: Sessao;
 let veterinario: Sessao;
@@ -32,13 +34,15 @@ const status = (fn: () => unknown) => {
 };
 
 beforeEach(async () => {
-  const db = abrirBanco(":memory:");
+  db = abrirBanco(":memory:");
   carregarDadosIniciais(db, "2026-11-10", "07:00");
   s = montarServicos(db, relogio);
   recepcao = await entrar("marina.lopes@clinica.com.br");
   veterinario = await entrar("paulo.reis@clinica.com.br");
   admin = await entrar("beatriz.santos@clinica.com.br");
 });
+
+afterEach(() => db.close());
 
 describe("REQ 01 — Manter usuário", () => {
   const dados = { nome: "Joana Ribeiro", email: "Joana.Ribeiro@clinica.com.br", perfil: "RECEPCIONISTA" };
@@ -59,14 +63,14 @@ describe("REQ 01 — Manter usuário", () => {
     assert.equal((await s.auth.autenticar(usuario.email, "senha-nova-123")).sessao.trocarSenha, false);
   });
 
-  it("valida dados, e-mail duplicado e vínculo do veterinário", async () => {
+  it("valida dados e direciona o cadastro veterinário ao fluxo próprio", async () => {
     await assert.rejects(s.usuarios.cadastrar(admin, { ...dados, nome: "" }), { status: 400 });
     await assert.rejects(s.usuarios.cadastrar(admin, { ...dados, email: "marina.lopes@clinica.com.br" }), { status: 409 });
-    await assert.rejects(s.usuarios.cadastrar(admin, { ...dados, perfil: "VETERINARIO" }), { status: 400 });
-    // O profissional 1 (Dr. Paulo Reis) já tem usuário; o 2 (Dra. Camila) está livre.
-    await assert.rejects(s.usuarios.cadastrar(admin, { ...dados, perfil: "VETERINARIO", profissionalId: 1 }), { status: 409 });
-    const { usuario } = await s.usuarios.cadastrar(admin, { ...dados, perfil: "VETERINARIO", profissionalId: 2 });
-    assert.equal(usuario.profissionalId, 2);
+    await assert.rejects(s.usuarios.cadastrar(admin, { ...dados, perfil: "VETERINARIO", profissionalId: 2 }), { status: 409 });
+    assert.equal(
+      status(() => s.usuarios.atualizar(admin, recepcao.usuarioId, { ...dados, perfil: "VETERINARIO", profissionalId: 2 })),
+      409,
+    );
   });
 
   it("altera, exclui o acesso (encerrando a sessão) e reativa", async () => {
@@ -168,6 +172,148 @@ describe("REQ 05 — Manter animal", () => {
   });
 });
 
+describe("REQ 06 — Manter veterinário", () => {
+  const dados = {
+    nome: "Dra. Fernanda Lima",
+    crmv: "07788",
+    especialidade: "Clínica geral",
+    dias: [1, 2, 3, 4, 5],
+    horaInicio: "08:00",
+    horaFim: "17:00",
+    email: "fernanda.lima@clinica.com.br",
+  };
+
+  it("cadastra profissional e conta vinculada com senha provisória e atualiza os dados da conta", async () => {
+    const criado = await s.profissionais.cadastrar(admin, dados);
+    assert.equal(criado.profissional.nome, dados.nome);
+    assert.ok(s.profissionais.listar(recepcao).some((p) => p.id === criado.profissional.id));
+
+    const acesso = await s.auth.autenticar(dados.email, criado.senhaProvisoria);
+    assert.equal(acesso.sessao.perfil, "VETERINARIO");
+    assert.equal(acesso.sessao.profissionalId, criado.profissional.id);
+    assert.equal(acesso.sessao.trocarSenha, true);
+
+    const atualizado = s.profissionais.atualizar(admin, criado.profissional.id, { ...dados, nome: "Dra. Fernanda Gomes", dias: [2, 4], horaFim: "16:00" });
+    assert.deepEqual(atualizado.dias, [2, 4]);
+    assert.equal(atualizado.horaFim, "16:00");
+    assert.equal(s.usuarios.painel(admin).usuarios.find((u) => u.email === dados.email)?.nome, "Dra. Fernanda Gomes");
+  });
+
+  it("mantém o perfil e o vínculo da agenda sob gestão do cadastro de veterinários", async () => {
+    const criado = await s.profissionais.cadastrar(admin, dados);
+    const usuario = s.usuarios.painel(admin).usuarios.find((u) => u.email === dados.email)!;
+
+    const atualizado = s.usuarios.atualizar(admin, usuario.id, {
+      nome: dados.nome,
+      email: dados.email,
+      perfil: "VETERINARIO",
+      profissionalId: 1,
+    });
+    assert.equal(atualizado.profissionalId, criado.profissional.id);
+    assert.equal(
+      status(() => s.usuarios.atualizar(admin, usuario.id, { nome: dados.nome, email: dados.email, perfil: "RECEPCIONISTA" })),
+      409,
+    );
+  });
+
+  it("valida os campos e restringe a manutenção à administração", async () => {
+    await assert.rejects(s.profissionais.cadastrar(recepcao, dados), { status: 403 });
+    await assert.rejects(s.profissionais.cadastrar(admin, { ...dados, dias: [] }), { status: 400 });
+    await assert.rejects(s.profissionais.cadastrar(admin, { ...dados, horaInicio: "17:00", horaFim: "08:00" }), { status: 400 });
+
+    await s.profissionais.cadastrar(admin, dados);
+    await assert.rejects(s.profissionais.cadastrar(admin, { ...dados, email: "outra.pessoa@clinica.com.br" }), { status: 409 });
+    await assert.rejects(s.profissionais.cadastrar(admin, { ...dados, crmv: "09999" }), { status: 409 });
+  });
+
+  it("impede alterações de horário que invalidariam consultas futuras", async () => {
+    const criado = await s.profissionais.cadastrar(admin, dados);
+    const consulta = s.agendamento.agendar(recepcao, { animalId: 1, profissionalId: criado.profissional.id, data: AMANHA, hora: "16:30", motivo: "Retorno" });
+
+    assert.throws(
+      () => s.profissionais.atualizar(admin, criado.profissional.id, { ...dados, dias: [1, 2, 4, 5], horaFim: "16:00" }),
+      { status: 409 },
+    );
+    assert.equal(s.profissionais.listar(recepcao).find((p) => p.id === criado.profissional.id)?.horaFim, "17:00");
+
+    s.agendamento.cancelar(recepcao, consulta.id);
+    assert.equal(s.profissionais.atualizar(admin, criado.profissional.id, { ...dados, dias: [1, 2, 4, 5], horaFim: "16:00" }).horaFim, "16:00");
+  });
+
+  it("impede remover quem tem consultas futuras e desativa o acesso após o cancelamento", async () => {
+    const criado = await s.profissionais.cadastrar(admin, dados);
+    const consulta = s.agendamento.agendar(recepcao, { animalId: 1, profissionalId: criado.profissional.id, data: AMANHA, hora: "16:30", motivo: "Retorno" });
+
+    assert.throws(() => s.profissionais.desativar(admin, criado.profissional.id), { status: 409 });
+    s.agendamento.cancelar(recepcao, consulta.id);
+    s.profissionais.desativar(admin, criado.profissional.id);
+
+    assert.ok(!s.profissionais.listar(recepcao).some((p) => p.id === criado.profissional.id));
+    await assert.rejects(s.auth.autenticar(dados.email, criado.senhaProvisoria), { status: 401 });
+    assert.equal(s.usuarios.painel(admin).usuarios.find((u) => u.email === dados.email)?.status, "Inativo");
+  });
+
+  it("reativa o cadastro e restaura o acesso explicitamente, preservando conta e histórico", async () => {
+    const criado = await s.profissionais.cadastrar(admin, dados);
+    const id = criado.profissional.id;
+    const acesso = await s.auth.autenticar(dados.email, criado.senhaProvisoria);
+    const pedido = { animalId: 1, profissionalId: id, data: AMANHA, hora: "09:00" };
+    const consulta = s.agendamento.agendar(recepcao, pedido);
+    s.agendamento.cancelar(recepcao, consulta.id);
+    s.profissionais.desativar(admin, id);
+
+    assert.equal(status(() => s.agendamento.agendar(recepcao, pedido)), 404);
+    assert.equal(status(() => s.agendamento.horariosDisponiveis(recepcao, id, AMANHA)), 404);
+    assert.equal(status(() => s.profissionais.listar(recepcao, true)), 403);
+    assert.equal(status(() => s.profissionais.reativar(recepcao, id, true)), 403);
+    assert.equal(status(() => s.profissionais.reativar(veterinario, id, true)), 403);
+    assert.equal(status(() => s.usuarios.reativar(admin, acesso.sessao.usuarioId)), 409);
+    assert.equal(s.profissionais.listar(admin, true).find((p) => p.id === id)?.ativo, false);
+
+    const historico = s.agenda.consultar(recepcao, AMANHA, AMANHA, id);
+    assert.equal(historico.profissionais.find((p) => p.id === id)?.ativo, false);
+    const coluna = gradeDiaria(historico.profissionais, historico.consultas, AMANHA).colunas.find((c) => c.profissional.id === id);
+    assert.equal(coluna?.horarios.size, 0);
+    assert.equal(coluna?.consultasPorHora.get("09:00")?.[0].status, "Cancelada");
+
+    assert.equal(s.profissionais.reativar(admin, id, false).ativo, true);
+    await assert.rejects(s.auth.autenticar(dados.email, criado.senhaProvisoria), { status: 401 });
+    s.profissionais.desativar(admin, id);
+    const reativado = s.profissionais.reativar(admin, id, true);
+    assert.equal(reativado.id, id);
+    assert.equal(reativado.crmv, criado.profissional.crmv);
+    const novoAcesso = await s.auth.autenticar(dados.email, criado.senhaProvisoria);
+    assert.equal(novoAcesso.sessao.usuarioId, acesso.sessao.usuarioId);
+    assert.equal(novoAcesso.sessao.profissionalId, id);
+    await assert.rejects(s.sessoes.validar(acesso.token), { status: 401 });
+    assert.equal(s.agenda.consultar(recepcao, AMANHA, AMANHA, id).consultas[0].status, "Cancelada");
+    assert.equal(s.agendamento.agendar(recepcao, pedido).status, "Agendada");
+  });
+
+  it("mantém bloqueios de login ao restaurar o acesso vinculado", async () => {
+    const criado = await s.profissionais.cadastrar(admin, dados);
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      await assert.rejects(s.auth.autenticar(dados.email, "errada"), { status: 401 });
+    }
+    await assert.rejects(s.auth.autenticar(dados.email, "errada"), { status: 423 });
+    s.profissionais.desativar(admin, criado.profissional.id);
+    s.profissionais.reativar(admin, criado.profissional.id, true);
+    await assert.rejects(s.auth.autenticar(dados.email, criado.senhaProvisoria), { status: 423 });
+  });
+
+  it("protege atendimentos em andamento e aceita consultas que terminam no fim da jornada", async () => {
+    const { profissional } = await s.profissionais.cadastrar(admin, { ...dados, horaInicio: "07:00" });
+    const id = profissional.id;
+    const hoje = relogio.agora().data;
+    const consulta = s.agendamento.agendar(recepcao, { animalId: 1, profissionalId: id, data: hoje, hora: "07:30" });
+    assert.equal(s.profissionais.atualizar(admin, id, { ...dados, horaInicio: "07:00", horaFim: "08:00" }).horaFim, "08:00");
+    db.prepare("UPDATE consultas SET hora = ?, status = ? WHERE id = ?").run("06:45", "Em atendimento", consulta.id);
+    assert.equal(status(() => s.profissionais.desativar(admin, id)), 409);
+    assert.equal(status(() => s.profissionais.atualizar(admin, id, { ...dados, horaInicio: "08:15" })), 409);
+  });
+
+});
+
 describe("REQ 07 — Agendar consulta", () => {
   const pedido = { animalId: 1, profissionalId: 1, data: AMANHA, hora: "16:30", motivo: "Retorno" };
 
@@ -182,6 +328,37 @@ describe("REQ 07 — Agendar consulta", () => {
     s.agendamento.agendar(recepcao, pedido);
     assert.equal(status(() => s.agendamento.agendar(recepcao, { ...pedido, animalId: 2 })), 409);
     assert.equal(status(() => s.agendamento.agendar(recepcao, { ...pedido, profissionalId: 3 })), 409);
+  });
+
+  it("bloqueia interseções após mudar a jornada e com outro veterinário, sem bloquear consultas consecutivas", async () => {
+    const dados = { nome: "Dra. Revisão", crmv: "REG-01", especialidade: "Clínica", dias: [3], horaInicio: "08:00", horaFim: "17:00", email: "revisao@example.test" };
+    const primeiro = (await s.profissionais.cadastrar(admin, dados)).profissional.id;
+    const segundo = (await s.profissionais.cadastrar(admin, { ...dados, crmv: "REG-02", email: "segunda@example.test", horaInicio: "08:15" })).profissional.id;
+    const base = { ...pedido, profissionalId: primeiro, hora: "09:00" };
+    const consulta = s.agendamento.agendar(recepcao, base);
+    s.profissionais.atualizar(admin, primeiro, { ...dados, horaInicio: "08:15" });
+
+    assert.equal(status(() => s.agendamento.agendar(recepcao, { ...base, animalId: 2, hora: "09:15" })), 409);
+    assert.equal(status(() => s.agendamento.agendar(recepcao, { ...base, profissionalId: segundo, hora: "08:45" })), 409);
+    assert.equal(s.agendamento.horariosDisponiveis(recepcao, segundo, AMANHA, 1).horarios.find((h) => h.hora === "08:45")?.ocupado, true);
+    assert.equal(s.agendamento.horariosDisponiveis(recepcao, segundo, AMANHA, 2).horarios.find((h) => h.hora === "08:45")?.ocupado, false);
+
+    const outra = s.agendamento.agendar(recepcao, { ...base, profissionalId: segundo, animalId: 2, hora: "08:45" });
+    const consecutiva = s.agendamento.agendar(recepcao, { ...base, profissionalId: segundo, animalId: 2, hora: "09:15" });
+    assert.equal(consecutiva.hora, "09:15");
+    const agenda = s.agenda.consultar(recepcao, AMANHA, AMANHA);
+    const grade = gradeDiaria(agenda.profissionais, agenda.consultas, AMANHA);
+    const coluna = grade.colunas.find((c) => c.profissional.id === primeiro)!;
+    assert.ok(grade.horas.includes("09:00") && grade.horas.includes("09:15"));
+    assert.equal(coluna.consultasPorHora.get("09:00")?.[0].id, consulta.id);
+    assert.equal(coluna.horarios.get("09:15"), "ocupado");
+    assert.equal(coluna.horarios.get("09:45"), "livre");
+    assert.equal(coluna.horarios.has("09:30"), false);
+    assert.ok(agenda.consultas.some((c) => c.id === outra.id));
+
+    s.agendamento.cancelar(admin, consulta.id);
+    assert.equal(s.agendamento.horariosDisponiveis(recepcao, primeiro, AMANHA, 1).horarios.find((h) => h.hora === "09:15")?.ocupado, false);
+    assert.equal(s.agendamento.agendar(recepcao, { ...base, hora: "09:15" }).status, "Agendada");
   });
 
   it("recusa horário passado, fora da jornada e dia sem atendimento", () => {
@@ -202,6 +379,41 @@ describe("REQ 07 — Agendar consulta", () => {
   });
 });
 
+describe("REQ 08 — Cancelar consulta", () => {
+  const pedido = { animalId: 1, profissionalId: 1, data: AMANHA, hora: "16:30", motivo: "Retorno" };
+
+  it("marca como cancelada, mantém o histórico e libera o horário", () => {
+    const criada = s.agendamento.agendar(recepcao, pedido);
+    const cancelada = s.agendamento.cancelar(recepcao, criada.id);
+
+    assert.equal(cancelada.status, "Cancelada");
+    assert.equal(s.agenda.consultar(recepcao, AMANHA, AMANHA).consultas.find((c) => c.id === criada.id)?.status, "Cancelada");
+    assert.equal(s.agendamento.horariosDisponiveis(recepcao, 1, AMANHA).horarios.find((h) => h.hora === "16:30")?.ocupado, false);
+    assert.equal(s.agendamento.agendar(recepcao, pedido).status, "Agendada");
+  });
+
+  it("permite cancelamento pela recepção e administração, mas não pelo veterinário", () => {
+    const criada = s.agendamento.agendar(recepcao, pedido);
+    assert.equal(status(() => s.agendamento.cancelar(veterinario, criada.id)), 403);
+    assert.equal(s.agendamento.cancelar(admin, criada.id).status, "Cancelada");
+    assert.equal(status(() => s.agendamento.cancelar(recepcao, criada.id)), 409);
+  });
+
+  it("recusa consulta passada, em andamento ou concluída e aceita consulta futura confirmada", () => {
+    const criada = s.agendamento.agendar(recepcao, pedido);
+    const atualizar = db.prepare("UPDATE consultas SET status = ?, data = ? WHERE id = ?");
+    for (const situacao of ["Em atendimento", "Aguardando", "Concluída"]) {
+      atualizar.run(situacao, AMANHA, criada.id);
+      assert.equal(status(() => s.agendamento.cancelar(recepcao, criada.id)), 409);
+    }
+    atualizar.run("Agendada", "2026-11-09", criada.id);
+    assert.equal(status(() => s.agendamento.cancelar(admin, criada.id)), 409);
+    atualizar.run("Confirmada", AMANHA, criada.id);
+    assert.equal(s.agendamento.cancelar(admin, criada.id).status, "Cancelada");
+  });
+
+});
+
 describe("REQ 09 — Consultar agenda", () => {
   it("recepção consulta dia, semana e por profissional", () => {
     const dia = s.agenda.consultar(recepcao, "2026-11-10", "2026-11-10");
@@ -211,11 +423,22 @@ describe("REQ 09 — Consultar agenda", () => {
     assert.ok(semana.consultas.length > dia.consultas.length);
     const camila = s.agenda.consultar(recepcao, "2026-11-10", "2026-11-10", 2);
     assert.ok(camila.consultas.length > 0 && camila.consultas.every((c) => c.profissionalId === 2));
+
+    const consultaCancelada = s.agendamento.agendar(recepcao, { animalId: 1, profissionalId: 1, data: "2026-11-20", hora: "16:30", motivo: "Retorno" });
+    s.agendamento.cancelar(recepcao, consultaCancelada.id);
+    const futurasDoPaulo = s.agenda.consultarTodasFuturasDoProfissional(recepcao, 1);
+    assert.equal(status(() => s.agenda.consultarTodasFuturasDoProfissional(recepcao)), 400);
+    assert.ok(futurasDoPaulo.consultas.some((c) => c.data > "2026-11-15"));
+    assert.ok(futurasDoPaulo.consultas.every((c) => c.profissionalId === 1 && c.status !== "Cancelada" && c.status !== "Concluída"));
+    assert.ok(!futurasDoPaulo.consultas.some((c) => c.id === consultaCancelada.id));
   });
 
   it("veterinário enxerga apenas a própria agenda", () => {
     const agenda = s.agenda.consultar(veterinario, "2026-11-09", "2026-11-15");
     assert.ok(agenda.consultas.length > 0 && agenda.consultas.every((c) => c.profissionalId === veterinario.profissionalId));
+    const futuras = s.agenda.consultarTodasFuturasDoProfissional(veterinario);
+    assert.ok(futuras.consultas.length > 0 && futuras.consultas.every((c) => c.profissionalId === veterinario.profissionalId));
+    assert.equal(status(() => s.agenda.consultarTodasFuturasDoProfissional(veterinario, 2)), 403);
     assert.equal(status(() => s.agenda.consultar(veterinario, "2026-11-10", "2026-11-10", 2)), 403);
     assert.equal(status(() => s.agenda.resumoDoDia(veterinario)), 403);
   });

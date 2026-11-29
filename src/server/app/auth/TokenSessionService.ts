@@ -27,7 +27,9 @@ export class TokenSessionService {
     const sessao = await this.tokens.verificar(token);
     if (!sessao) throw new ErroNaoAutenticado("Sua sessão expirou. Faça login novamente.");
     const usuario = this.usuarios.buscarPorId(sessao.usuarioId);
-    if (!usuario || !usuario.ativo) throw new ErroNaoAutenticado("Sua sessão expirou. Faça login novamente.");
+    if (!usuario || !usuario.ativo || usuario.versaoSessao !== (sessao.versaoSessao ?? 0)) {
+      throw new ErroNaoAutenticado("Sua sessão expirou. Faça login novamente.");
+    }
     return {
       ...sessao,
       nome: usuario.nome,
