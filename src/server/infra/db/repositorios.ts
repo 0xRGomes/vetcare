@@ -1,6 +1,7 @@
 // Camada de Infraestrutura — implementações SQLite dos repositórios definidos no Domínio.
 
 import type { DatabaseSync } from "node:sqlite";
+import { DURACAO_CONSULTA_MIN } from "@/server/domain/modelos";
 import { ErroDeConflito } from "@/server/domain/erros";
 import type {
   Animal,
@@ -37,6 +38,7 @@ const paraUsuario = (l: Linha): Usuario => ({
   senhaHash: l.senha_hash as string,
   perfil: l.perfil as Perfil,
   ativo: l.ativo === 1,
+  versaoSessao: l.versao_sessao as number,
   tentativasFalhas: l.tentativas_falhas as number,
   bloqueadoAte: (l.bloqueado_ate as string | null) ?? null,
   profissionalId: (l.profissional_id as number | null) ?? null,
@@ -46,6 +48,7 @@ const paraUsuario = (l: Linha): Usuario => ({
 
 const paraProfissional = (l: Linha): Profissional => ({
   id: l.id as number,
+  ativo: l.ativo === 1,
   nome: l.nome as string,
   crmv: l.crmv as string,
   especialidade: l.especialidade as string,
@@ -145,8 +148,11 @@ export class SqliteUsuarioRepository implements UsuarioRepository {
     this.db.prepare("UPDATE usuarios SET nome = ?, email = ?, perfil = ?, profissional_id = ? WHERE id = ?").run(d.nome, d.email, d.perfil, d.profissionalId, id);
   }
 
-  definirAtivo(id: number, ativo: boolean) {
-    this.db.prepare("UPDATE usuarios SET ativo = ?, tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?").run(ativo ? 1 : 0, id);
+  definirAtivo(id: number, ativo: boolean, preservarBloqueio = false) {
+    const limparBloqueio = preservarBloqueio ? "" : ", tentativas_falhas = 0, bloqueado_ate = NULL";
+    this.db.prepare(
+      `UPDATE usuarios SET versao_sessao = versao_sessao + (ativo <> ?), ativo = ?${limparBloqueio} WHERE id = ?`,
+    ).run(Number(ativo), Number(ativo), id);
   }
 
   definirSenha(id: number, senhaHash: string, provisoria: boolean) {
@@ -178,12 +184,12 @@ export class SqliteAuditoriaRepository implements AuditoriaRepository {
 export class SqliteProfissionalRepository implements ProfissionalRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  listar() {
-    return this.db.prepare("SELECT * FROM profissionais WHERE ativo = 1 ORDER BY id").all().map(paraProfissional);
+  listar(incluirInativos = false) {
+    return this.db.prepare("SELECT * FROM profissionais WHERE ativo = 1 OR ? ORDER BY id").all(Number(incluirInativos)).map(paraProfissional);
   }
 
-  buscarPorId(id: number) {
-    const l = this.db.prepare("SELECT * FROM profissionais WHERE id = ? AND ativo = 1").get(id);
+  buscarPorId(id: number, incluirInativos = false) {
+    const l = this.db.prepare("SELECT * FROM profissionais WHERE id = ? AND (ativo = 1 OR ?)").get(id, Number(incluirInativos));
     return l ? paraProfissional(l) : null;
   }
 
@@ -219,8 +225,8 @@ export class SqliteProfissionalRepository implements ProfissionalRepository {
     }
   }
 
-  desativar(id: number) {
-    this.db.prepare("UPDATE profissionais SET ativo = 0 WHERE id = ? AND ativo = 1").run(id);
+  definirAtivo(id: number, ativo: boolean) {
+    this.db.prepare("UPDATE profissionais SET ativo = ? WHERE id = ?").run(Number(ativo), id);
   }
 }
 
@@ -345,6 +351,10 @@ const SELECT_CONSULTA = `
     JOIN tutores t ON t.id = a.tutor_id
     JOIN profissionais p ON p.id = c.profissional_id`;
 
+const CONSULTA_PROTEGIDA = `status NOT IN ('Cancelada','Concluída')
+  AND (status = 'Em atendimento' OR data > ?
+    OR (data = ? AND (status = 'Aguardando' OR time(hora, '+${DURACAO_CONSULTA_MIN} minutes') > time(?))))`;
+
 export class SqliteConsultaRepository implements ConsultaRepository {
   constructor(private readonly db: DatabaseSync) {}
 
@@ -377,10 +387,11 @@ export class SqliteConsultaRepository implements ConsultaRepository {
       .map((l: Linha) => l.hora as string);
   }
 
-  existeParaAnimal(animalId: number, data: string, hora: string) {
-    return !!this.db
-      .prepare("SELECT 1 FROM consultas WHERE animal_id = ? AND data = ? AND hora = ? AND status <> 'Cancelada'")
-      .get(animalId, data, hora);
+  horariosOcupadosDoAnimal(animalId: number, data: string) {
+    return this.db
+      .prepare("SELECT hora FROM consultas WHERE animal_id = ? AND data = ? AND status <> 'Cancelada'")
+      .all(animalId, data)
+      .map((l: Linha) => l.hora as string);
   }
 
   criar(d: Parameters<ConsultaRepository["criar"]>[0], criadoPor: number, criadoEm: string) {
@@ -412,23 +423,22 @@ export class SqliteConsultaRepository implements ConsultaRepository {
     return r.changes === 1;
   }
 
-  temConsultasFuturasDoProfissional(profissionalId: number, aPartirDe: string, hora: string) {
+  temConsultasProtegidasDoProfissional(profissionalId: number, aPartirDe: string, hora: string) {
     return !!this.db
       .prepare(
-        "SELECT 1 FROM consultas WHERE profissional_id = ? AND status NOT IN ('Cancelada','Concluída') AND (data > ? OR (data = ? AND hora > ?)) LIMIT 1",
+        `SELECT 1 FROM consultas WHERE profissional_id = ? AND ${CONSULTA_PROTEGIDA} LIMIT 1`,
       )
       .get(profissionalId, aPartirDe, aPartirDe, hora);
   }
 
-  temConsultasFuturasForaDoHorario(profissionalId: number, aPartirDe: string, horaAtual: string, dias: number[], horaInicio: string, horaFim: string) {
+  temConsultasProtegidasForaDoHorario(profissionalId: number, aPartirDe: string, horaAtual: string, dias: number[], horaInicio: string, horaFim: string) {
     const parametrosDosDias = dias.map(() => "?").join(",");
     return !!this.db
       .prepare(
         `SELECT 1 FROM consultas
-          WHERE profissional_id = ? AND status NOT IN ('Cancelada','Concluída')
-            AND (data > ? OR (data = ? AND hora > ?))
+          WHERE profissional_id = ? AND ${CONSULTA_PROTEGIDA}
             AND (strftime('%w', data) NOT IN (${parametrosDosDias})
-              OR hora < ? OR time(hora, '+30 minutes') > ?)
+              OR hora < ? OR time(hora, '+${DURACAO_CONSULTA_MIN} minutes') > time(?))
           LIMIT 1`,
       )
       .get(profissionalId, aPartirDe, aPartirDe, horaAtual, ...dias.map(String), horaInicio, horaFim);

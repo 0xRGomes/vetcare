@@ -40,6 +40,7 @@ export const emissorJwt: EmissorDeToken = {
       email: sessao.email,
       perfil: sessao.perfil,
       profissionalId: sessao.profissionalId,
+      versaoSessao: sessao.versaoSessao ?? 0,
     })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(String(sessao.usuarioId))
@@ -61,6 +62,7 @@ export const emissorJwt: EmissorDeToken = {
         email: String(payload.email ?? ""),
         perfil,
         profissionalId: typeof payload.profissionalId === "number" ? payload.profissionalId : null,
+        versaoSessao: typeof payload.versaoSessao === "number" ? payload.versaoSessao : 0,
         trocarSenha: false, // definido pelo TokenSessionService a partir do banco
       } satisfies Sessao;
     } catch {

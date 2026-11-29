@@ -28,9 +28,9 @@ export class ProfissionalService {
     private readonly relogio: Relogio,
   ) {}
 
-  listar(sessao: Sessao): Profissional[] {
-    this.rbac.exigir(sessao, "veterinarios", "ler");
-    return this.profissionais.listar();
+  listar(sessao: Sessao, incluirInativos = false): Profissional[] {
+    this.rbac.exigir(sessao, "veterinarios", incluirInativos ? "escrever" : "ler");
+    return this.profissionais.listar(incluirInativos);
   }
 
   async cadastrar(sessao: Sessao, entrada: Record<string, unknown>) {
@@ -58,14 +58,16 @@ export class ProfissionalService {
 
   atualizar(sessao: Sessao, id: number, entrada: Record<string, unknown>): Profissional {
     this.rbac.exigir(sessao, "veterinarios", "escrever");
-    this.profissionalExistente(id);
     const dados = this.validar(entrada);
     this.validarCrmv(dados.crmv, id);
     const { data, hora } = this.relogio.agora();
 
     this.transacao.executar(() => {
-      if (this.consultas.temConsultasFuturasForaDoHorario(id, data, hora, dados.dias, dados.horaInicio, dados.horaFim)) {
-        throw new ErroDeConflito("Cancele ou remaneje as consultas que ficam fora do novo horário antes de salvar.");
+      const atual = this.profissionalExistente(id);
+      const mudouJornada = atual.horaInicio !== dados.horaInicio || atual.horaFim !== dados.horaFim
+        || atual.dias.join(",") !== dados.dias.join(",");
+      if (mudouJornada && this.consultas.temConsultasProtegidasForaDoHorario(id, data, hora, dados.dias, dados.horaInicio, dados.horaFim)) {
+        throw new ErroDeConflito("O novo horário precisa manter as consultas futuras e os atendimentos em andamento dentro da jornada.");
       }
       this.profissionais.atualizar(id, dados);
       const usuario = this.usuarios.buscarPorProfissional(id);
@@ -77,17 +79,30 @@ export class ProfissionalService {
 
   desativar(sessao: Sessao, id: number): void {
     this.rbac.exigir(sessao, "veterinarios", "escrever");
-    const profissional = this.profissionalExistente(id);
-    const { data, hora } = this.relogio.agora();
-
     this.transacao.executar(() => {
-      if (this.consultas.temConsultasFuturasDoProfissional(id, data, hora)) {
-        throw new ErroDeConflito("Cancele ou remaneje as consultas futuras antes de remover este veterinário.");
+      const profissional = this.profissionalExistente(id);
+      const { data, hora } = this.relogio.agora();
+      if (this.consultas.temConsultasProtegidasDoProfissional(id, data, hora)) {
+        throw new ErroDeConflito("Aguarde o fim dos atendimentos em andamento e resolva as consultas futuras antes de remover este veterinário.");
       }
-      this.profissionais.desativar(id);
+      this.profissionais.definirAtivo(id, false);
       const usuario = this.usuarios.buscarPorProfissional(id);
-      if (usuario) this.usuarios.definirAtivo(usuario.id, false);
+      if (usuario) this.usuarios.definirAtivo(usuario.id, false, true);
       this.registrar(sessao, `removeu o veterinário ${profissional.nome} da agenda`);
+    });
+  }
+
+  reativar(sessao: Sessao, id: number, restaurarAcesso: boolean): Profissional {
+    this.rbac.exigir(sessao, "veterinarios", "escrever");
+    return this.transacao.executar(() => {
+      const profissional = this.profissionalExistente(id, true);
+      if (profissional.ativo) throw new ErroDeConflito("Este veterinário já está ativo.");
+      const usuario = this.usuarios.buscarPorProfissional(id);
+      if (restaurarAcesso && !usuario) throw new ErroDeConflito("Este veterinário não tem conta vinculada. Desmarque a restauração de acesso para reativar o cadastro.");
+      this.profissionais.definirAtivo(id, true);
+      if (restaurarAcesso && usuario) this.usuarios.definirAtivo(usuario.id, true, true);
+      this.registrar(sessao, `reativou o veterinário ${profissional.nome}${restaurarAcesso ? " e seu acesso" : ""}`);
+      return this.profissionalExistente(id);
     });
   }
 
@@ -117,8 +132,8 @@ export class ProfissionalService {
     if (existente && existente.id !== id) throw new ErroDeConflito("Já existe um veterinário cadastrado com este CRMV.");
   }
 
-  private profissionalExistente(id: number): Profissional {
-    const profissional = Number.isInteger(id) && id > 0 ? this.profissionais.buscarPorId(id) : null;
+  private profissionalExistente(id: number, incluirInativos = false): Profissional {
+    const profissional = Number.isInteger(id) && id > 0 ? this.profissionais.buscarPorId(id, incluirInativos) : null;
     if (!profissional) throw new ErroNaoEncontrado("Veterinário não encontrado.");
     return profissional;
   }

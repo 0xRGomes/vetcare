@@ -16,10 +16,12 @@ export function abrirBanco(caminho = caminhoDoBanco()): DatabaseSync {
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   db.exec(ESQUEMA);
   // Bancos criados por versões anteriores recebem as colunas que faltam.
-  for (const [tabela, coluna, definicao] of COLUNAS_NOVAS) {
-    const existentes = db.prepare(`PRAGMA table_info(${tabela})`).all().map((c) => c.name);
-    if (!existentes.includes(coluna)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`);
-  }
+  emTransacao(db, () => {
+    for (const [tabela, coluna, definicao] of COLUNAS_NOVAS) {
+      const existentes = db.prepare(`PRAGMA table_info(${tabela})`).all().map((c) => c.name);
+      if (!existentes.includes(coluna)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`);
+    }
+  });
   return db;
 }
 

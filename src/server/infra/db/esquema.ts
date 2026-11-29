@@ -81,4 +81,5 @@ CREATE INDEX IF NOT EXISTS ix_consultas_data ON consultas(data, hora);
 export const COLUNAS_NOVAS: [string, string, string][] = [
   ["usuarios", "senha_provisoria", "INTEGER NOT NULL DEFAULT 0"],
   ["usuarios", "ultimo_acesso", "TEXT"],
+  ["usuarios", "versao_sessao", "INTEGER NOT NULL DEFAULT 0"],
 ];

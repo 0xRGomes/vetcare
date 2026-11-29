@@ -59,11 +59,12 @@ function useAgendamento() {
   const profs = useDados<{ profissionais: Profissional[] }>("/api/profissionais");
   const profissionais = profs.dados?.profissionais ?? [];
   const prof = profissionais.find((p) => p.id === profId) ?? profissionais[0] ?? null;
-  const grade = useDados<{ atende: boolean; horarios: Horario[] }>(prof && dataValida(data) ? `/api/agenda/horarios?profissional=${prof.id}&data=${data}` : null, 30_000);
   const animal = tutor?.animais.find((a) => a.id === animalId) ?? null;
+  const urlHorarios = prof && dataValida(data) ? `/api/agenda/horarios?profissional=${prof.id}&data=${data}${animal ? `&animal=${animal.id}` : ""}` : null;
+  const grade = useDados<{ atende: boolean; horarios: Horario[] }>(urlHorarios, 30_000);
 
   // Se o horário escolhido deixou de existir ou foi ocupado por outra pessoa, desfaz a escolha.
-  const horarios = grade.dados?.horarios ?? [];
+  const horarios = grade.carregando || grade.erro ? [] : grade.dados?.horarios ?? [];
   const escolhido = hora ? horarios.find((h) => h.hora === hora) : undefined;
   const horaValida = hora && escolhido && !escolhido.ocupado && !escolhido.passado ? hora : null;
 
@@ -92,7 +93,7 @@ function useAgendamento() {
     hora: horaValida,
     horarios,
     atende: grade.dados?.atende ?? true,
-    gradeCarregada: !!grade.dados,
+    gradeCarregada: !!grade.dados && !grade.carregando && !grade.erro,
     conflito,
     erro: erro || profs.erro || grade.erro,
     enviando,
@@ -126,7 +127,7 @@ function useAgendamento() {
     },
     escolherHora(h: Horario) {
       if (h.ocupado) {
-        setConflito(`${prof?.nome} já tem consulta às ${h.hora}.`);
+        setConflito("Já existe uma consulta nesse intervalo para o veterinário ou o animal.");
         return;
       }
       setHora(h.hora);

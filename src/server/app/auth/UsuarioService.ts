@@ -8,6 +8,7 @@ import type {
   HashDeSenha,
   ProfissionalRepository,
   Relogio,
+  TransacaoRepository,
   UsuarioRepository,
 } from "@/server/domain/repositorios";
 import { texto } from "@/server/app/cadastros/validacao";
@@ -33,6 +34,7 @@ export class UsuarioService {
     private readonly auditoria: AuditoriaRepository,
     private readonly rbac: RBACManager,
     private readonly relogio: Relogio,
+    private readonly transacao: TransacaoRepository,
   ) {}
 
   /** Tudo o que a tela "Usuários e perfis" exibe. */
@@ -81,20 +83,22 @@ export class UsuarioService {
     const usuario = this.existente(id);
     if (usuario.id === sessao.usuarioId) throw new ErroDeConflito("Você não pode excluir o próprio acesso.");
     this.protegerUltimoAdministrador(usuario);
-    this.usuarios.definirAtivo(id, false);
+    this.usuarios.definirAtivo(id, false, usuario.perfil === "VETERINARIO");
     this.registrar(sessao, `excluiu o acesso de ${usuario.nome}`);
     return this.paraDTO(this.existente(id));
   }
 
   reativar(sessao: Sessao, id: number): UsuarioDTO {
     this.rbac.exigir(sessao, "usuarios", "escrever");
-    const usuario = this.existente(id);
-    if (usuario.perfil === "VETERINARIO" && usuario.profissionalId && !this.profissionais.buscarPorId(usuario.profissionalId)) {
-      throw new ErroDeConflito("O cadastro deste veterinário está inativo. Reative o veterinário antes de reativar o acesso.");
-    }
-    this.usuarios.definirAtivo(id, true);
-    this.registrar(sessao, `reativou o acesso de ${usuario.nome}`);
-    return this.paraDTO(this.existente(id));
+    return this.transacao.executar(() => {
+      const usuario = this.existente(id);
+      if (usuario.perfil === "VETERINARIO" && usuario.profissionalId && !this.profissionais.buscarPorId(usuario.profissionalId)) {
+        throw new ErroDeConflito("O cadastro deste veterinário está inativo. Reative o veterinário antes de reativar o acesso.");
+      }
+      this.usuarios.definirAtivo(id, true, usuario.perfil === "VETERINARIO");
+      this.registrar(sessao, `reativou o acesso de ${usuario.nome}`);
+      return this.paraDTO(this.existente(id));
+    });
   }
 
   /** Gera nova senha provisória (também desfaz o bloqueio por tentativas). */

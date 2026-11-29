@@ -45,6 +45,7 @@ function FormularioVeterinario({
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
+  const [restaurarAcesso, setRestaurarAcesso] = useState(false);
 
   async function salvar(event: FormEvent) {
     event.preventDefault();
@@ -83,6 +84,23 @@ function FormularioVeterinario({
     try {
       await api(`/api/profissionais/${profissional.id}`, { metodo: "DELETE" });
       await aoConcluir({ destino: "/veterinarios", texto: "Veterinário removido da agenda; o histórico foi preservado." });
+    } catch (falha) {
+      setErro(mensagemDe(falha));
+      setSalvando(false);
+    }
+  }
+
+  async function reativar(evento: FormEvent) {
+    evento.preventDefault();
+    if (!profissional) return;
+    setSalvando(true);
+    setErro("");
+    try {
+      await api(`/api/profissionais/${profissional.id}`, { metodo: "PATCH", corpo: { restaurarAcesso } });
+      await aoConcluir({
+        destino: "/veterinarios",
+        texto: restaurarAcesso ? "Veterinário reativado com o acesso vinculado." : "Veterinário reativado na agenda.",
+      });
     } catch (falha) {
       setErro(mensagemDe(falha));
       setSalvando(false);
@@ -165,7 +183,7 @@ function FormularioVeterinario({
           ) : (
             <div className="danger">
               <strong>Remover {profissional.nome} da agenda?</strong>
-              <span className="small">O acesso do veterinário será desativado. O histórico será mantido. Primeiro, cancele ou remaneje as consultas futuras.</span>
+              <span className="small">O acesso do veterinário será desativado. O histórico será mantido. Aguarde o fim dos atendimentos em andamento e cancele as consultas futuras antes de remover.</span>
               <div className="row">
                 <button type="button" className={celular ? "btn2" : "d-btn2"} disabled={salvando} onClick={() => setConfirmandoRemocao(false)}>Manter</button>
                 <button type="button" className={celular ? "btnD" : "d-btnD"} disabled={salvando} onClick={() => void remover()}>
@@ -178,6 +196,22 @@ function FormularioVeterinario({
       )}
     </>
   );
+
+  if (profissional && !profissional.ativo) {
+    return (
+      <form className="stack" onSubmit={reativar}>
+        <p><strong>{profissional.nome}</strong> · CRMV {profissional.crmv} · Inativo</p>
+        <label className="row">
+          <input type="checkbox" checked={restaurarAcesso} disabled={salvando} onChange={(evento) => setRestaurarAcesso(evento.target.checked)} />
+          Restaurar também o acesso da conta vinculada
+        </label>
+        {erro && <span role="alert" className="alert">{erro}</span>}
+        <button type="submit" className={celular ? "btn" : "d-btn"} disabled={salvando}>
+          {salvando ? "Reativando…" : "Reativar veterinário"}
+        </button>
+      </form>
+    );
+  }
 
   if (celular) {
     return (
@@ -205,9 +239,9 @@ export function Veterinarios() {
   const novo = parte === "novo";
   const id = parte && !novo ? Number(parte) : null;
   const caminho = "/veterinarios" + (parte ? `/${parte}` : "");
-  const dados = useDados<{ profissionais: Profissional[] }>("/api/profissionais");
-  const profissional = id && Number.isInteger(id) ? dados.dados?.profissionais.find((p) => p.id === id) ?? null : null;
   const podeGerenciar = permissoes.gerenciarVeterinarios;
+  const dados = useDados<{ profissionais: Profissional[] }>(podeGerenciar ? "/api/profissionais?incluirInativos=1" : "/api/profissionais");
+  const profissional = id && Number.isInteger(id) ? dados.dados?.profissionais.find((p) => p.id === id) ?? null : null;
   const [aviso, definirAviso] = useState<Aviso | null>(() => {
     if (avisoLembrado?.destino === caminho) {
       const lembrado = avisoLembrado;
@@ -240,6 +274,7 @@ export function Veterinarios() {
   );
 
   if (novo || id) {
+    const titulo = novo ? "Novo veterinário" : profissional?.ativo === false ? "Reativar veterinário" : "Editar veterinário";
     if (!podeGerenciar) {
       if (celular) {
         return (
@@ -266,7 +301,7 @@ export function Veterinarios() {
     if (celular) {
       return (
         <>
-          <TopoCelular titulo={novo ? "Novo veterinário" : "Editar veterinário"} esquerda={<Link className="iconbtn" href="/veterinarios" aria-label="Voltar para a lista"><Traco d={CAMINHOS.voltar} size={24} largura={2.2} /></Link>} />
+          <TopoCelular titulo={titulo} esquerda={<Link className="iconbtn" href="/veterinarios" aria-label="Voltar para a lista"><Traco d={CAMINHOS.voltar} size={24} largura={2.2} /></Link>} />
           <main className="page withcta">{notificacoes}{formulario}</main>
         </>
       );
@@ -274,7 +309,7 @@ export function Veterinarios() {
     return (
       <>
         <header className="d-head">
-          <div><div className="eyebrow">REQ 06 · Manter veterinário</div><h1>{novo ? "Novo veterinário" : "Editar veterinário"}</h1></div>
+          <div><div className="eyebrow">REQ 06 · Manter veterinário</div><h1>{titulo}</h1></div>
           <Link className="d-btn2" href="/veterinarios">Voltar à lista</Link>
         </header>
         {notificacoes}
@@ -290,13 +325,14 @@ export function Veterinarios() {
         <span className="av" style={{ background: "#E6EBFF", color: "#2B3FB3" }}>{iniciais(p.nome)}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{p.nome}</b>
+          {podeGerenciar && <div className="small muted">{p.ativo ? "Ativo" : "Inativo"}</div>}
           <div className="mono small muted">CRMV {p.crmv}</div>
         </div>
       </div>
       <span className="pill" style={{ background: "#E6EBFF", color: "#2B3FB3", alignSelf: "flex-start" }}>{p.especialidade}</span>
       <div className="small"><b>Atende:</b> {p.dias.map((dia) => DIAS[dia]).join(", ")}</div>
       <div className="small"><b>Horário:</b> {p.horaInicio}–{p.horaFim}</div>
-      {podeGerenciar && <Link className={celular ? "btn2" : "d-btn2"} href={`/veterinarios/${p.id}`}>Editar</Link>}
+      {podeGerenciar && <Link className={celular ? "btn2" : "d-btn2"} href={`/veterinarios/${p.id}`}>{p.ativo ? "Editar" : "Reativar"}</Link>}
     </article>
   ));
 

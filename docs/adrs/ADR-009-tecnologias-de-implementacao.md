@@ -1,6 +1,6 @@
 # ADR-009 — Tecnologias de implementação e mapeamento das camadas
 
-- **Status:** Proposta — implementada na Etapa 2, aguardando validação do grupo
+- **Status:** Aceito
 - **Data:** 10/11/2026
 - **Origem:** Implementação da Etapa 2 do VetCare.
 

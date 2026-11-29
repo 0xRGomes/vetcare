@@ -1,22 +1,22 @@
 # VetCare
 
-Sistema de gestão para clínica veterinária — **Trabalho II (Etapa 2): implementação**.
+Sistema de gestão para clínica veterinária — **em desenvolvimento para a Etapa Final**.
 Disciplina Engenharia de Software I · Instituto de Computação · UFBA · Profa. Dra. Larissa Barbosa Leôncio Pinheiro.
 
-Esta etapa implementa 8 dos 17 requisitos funcionais do Documento de Requisitos (47,1%), formando um fluxo completo: a administração cadastra funcionários e veterinários; a recepção cadastra tutores e animais, agenda ou cancela consultas e acompanha tudo pela agenda.
+A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O incremento validado para a Etapa Final inclui **8 de 17 requisitos (47,1%)**, com cadastro e reativação de veterinários, cancelamento de consultas e validação de conflitos por intervalo.
 
-| Requisito | Funcionalidade | Tela |
-| --- | --- | --- |
-| REQ 01 | Manter usuário | `/usuarios` |
-| REQ 02 | Autenticar usuário | `/login` e `/senha` |
-| REQ 04 | Manter tutor | `/tutores`, `/tutores/novo`, `/tutores/:id` |
-| REQ 05 | Manter animal | `/tutores/:id/animais/novo` (ficha do tutor) |
-| REQ 06 | Manter veterinário | `/veterinarios` |
-| REQ 07 | Agendar consulta | `/agenda/novo` |
-| REQ 08 | Cancelar consulta | `/agenda` |
-| REQ 09 | Consultar agenda | `/agenda` e `/inicio` |
+| Requisito | Funcionalidade | Tela | Situação na contribuição |
+| --- | --- | --- | --- |
+| REQ 01 | Manter usuário | `/usuarios` | Implementado |
+| REQ 02 | Autenticar usuário | `/login` e `/senha` | Implementado |
+| REQ 04 | Manter tutor | `/tutores`, `/tutores/novo`, `/tutores/:id` | Implementado |
+| REQ 05 | Manter animal | `/tutores/:id/animais/novo` (ficha do tutor) | Implementado |
+| REQ 06 | Manter veterinário | `/veterinarios`, `/veterinarios/novo`, `/veterinarios/:id` | Implementado |
+| REQ 07 | Agendar consulta | `/agenda/novo` | Implementado |
+| REQ 08 | Cancelar consulta | `/agenda` | Implementado |
+| REQ 09 | Consultar agenda | `/agenda` e `/inicio` | Implementado |
 
-Detalhes, critérios de aceite e rastreabilidade: [docs/requisitos-sprint.md](docs/requisitos-sprint.md).
+Acompanhe os 17 requisitos, os critérios de aceite e a rastreabilidade no [documento geral da Etapa Final](docs/requisitos.md). O [registro da Sprint](docs/requisitos-sprint.md) documenta a entrega histórica da Etapa 2.
 
 ## Como rodar
 
@@ -37,9 +37,9 @@ O acesso é sempre por e-mail e senha. O banco começa com três contas, uma de 
 
 | Perfil | E-mail | O que pode fazer nesta etapa |
 | --- | --- | --- |
-| Administrador | `beatriz.santos@clinica.com.br` | Tudo, incluindo cadastrar e desativar usuários |
-| Recepcionista | `marina.lopes@clinica.com.br` | Cadastros de tutores e animais, agendamento e agenda completa |
-| Veterinário | `paulo.reis@clinica.com.br` | Consulta a própria agenda e lê os cadastros |
+| Administrador | `beatriz.santos@clinica.com.br` | Gestão de usuários e veterinários, cadastros, agendamento, cancelamento e agenda completa |
+| Recepcionista | `marina.lopes@clinica.com.br` | Cadastros de tutores e animais, consulta à equipe, agendamento, cancelamento e agenda completa |
+| Veterinário | `paulo.reis@clinica.com.br` | Consulta a própria agenda, a equipe e os cadastros em modo de leitura |
 
 Os demais usuários são criados pelo administrador em **Usuários e perfis**. Cada usuário novo recebe uma senha provisória e define a própria senha no primeiro acesso. Em **Veterinários**, a administração cadastra os dados profissionais e o sistema cria a conta vinculada com perfil Veterinário e senha provisória.
 
@@ -50,7 +50,9 @@ Os demais usuários são criados pelo administrador em **Usuários e perfis**. C
 3. Em **Tutores e animais**, clique em **+ Novo tutor**, preencha e salve. O formulário de animal abre em seguida; cadastre um animal.
 4. No cartão do animal, clique em **Agendar**. Escolha veterinário, data e um horário livre e confirme. Clicar em um horário riscado mostra o aviso de conflito.
 5. Clique em **Ver na agenda** e alterne entre **Dia**, **Semana** e **Por profissional**.
-6. Saia e entre como **Veterinário** para ver a agenda restrita e os cadastros somente para leitura.
+6. Como **Recepcionista** ou **Administrador**, abra a consulta futura e confirme **Cancelar consulta**. Em **Por profissional**, consulte o registro cancelado na data e verifique que o horário pode ser agendado novamente.
+7. Como **Administrador**, abra **Veterinários**, cadastre um profissional com CRMV, especialidade, jornada e e-mail próprios e anote a senha provisória. Entre com a nova conta, defina a senha e confira a agenda restrita. Para editar ou remover o cadastro, volte ao perfil **Administrador**. A remoção exige resolver consultas futuras e atendimentos em andamento.
+8. Na lista **Veterinários**, localize o cadastro **Inativo**, escolha **Reativar** e marque a restauração de acesso se também quiser habilitar a conta vinculada. Consultas canceladas continuam no histórico.
 
 ### Outros comandos
 
@@ -92,9 +94,10 @@ Todas as rotas, exceto o login, exigem sessão válida.
 | `GET` · `PUT` · `DELETE /api/tutores/:id` | REQ 04 | Consultar, alterar e excluir tutor |
 | `POST /api/tutores/:id/animais` | REQ 05 | Cadastrar animal vinculado ao tutor |
 | `PUT` · `DELETE /api/animais/:id` | REQ 05 | Alterar e excluir animal |
-| `GET /api/profissionais` | REQ 06 | Listar veterinários ativos para leitura e agendamento |
-| `POST /api/profissionais` · `PUT` · `DELETE /api/profissionais/:id` | REQ 06 | Cadastrar, editar e remover veterinário da agenda |
-| `GET /api/agenda/horarios?profissional=&data=` | REQ 07 | Horários livres e ocupados |
+| `GET /api/profissionais` | REQ 06 | Listar ativos para leitura e agendamento. Administradores podem usar `?incluirInativos=1` |
+| `POST /api/profissionais` · `PUT /api/profissionais/:id` · `DELETE /api/profissionais/:id` | REQ 06 | Cadastrar com conta vinculada, editar e desativar cadastro e acesso |
+| `PATCH /api/profissionais/:id` | REQ 06 | Reativar. O campo booleano `restaurarAcesso` define se a conta vinculada também será restaurada |
+| `GET /api/agenda/horarios?profissional=&data=&animal=` | REQ 07 | Horários livres e ocupados. O parâmetro `animal` é opcional |
 | `POST /api/consultas` | REQ 07 | Agendar consulta (409 em caso de conflito) |
 | `DELETE /api/consultas?id=` | REQ 08 | Cancelar consulta futura sem remover o histórico |
 | `GET /api/agenda?de=&ate=&profissional=` | REQ 09 | Consultas do período |
@@ -102,6 +105,7 @@ Todas as rotas, exceto o login, exigem sessão válida.
 
 ## Documentação
 
-- [Requisitos da Sprint e rastreabilidade](docs/requisitos-sprint.md)
-- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007) e registros da Etapa 2 (008–011), incluindo os desvios em relação à arquitetura original
+- [Requisitos gerais e rastreabilidade da Etapa Final](docs/requisitos.md)
+- [Registro histórico dos requisitos da Sprint da Etapa 2](docs/requisitos-sprint.md)
+- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012)
 - [Protótipo de interface](docs/prototipo/index.html) — abra o arquivo no navegador; as telas do sistema reproduzem o protótipo em desktop e em celular

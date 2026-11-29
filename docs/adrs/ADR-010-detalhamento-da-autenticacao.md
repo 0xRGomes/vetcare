@@ -1,6 +1,6 @@
 # ADR-010 — Detalhamento e desvios da autenticação definida na ADR-006
 
-- **Status:** Proposta — implementada na Etapa 2, aguardando validação do grupo
+- **Status:** Aceito
 - **Data:** 10/11/2026
 - **Origem:** Implementação do REQ 01 (Manter usuário) e do REQ 02 (Autenticar usuário) na Etapa 2.
 

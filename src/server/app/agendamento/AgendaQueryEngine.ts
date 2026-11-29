@@ -53,14 +53,16 @@ export class AgendaQueryEngine {
     const filtro = restricao ?? profissionalId;
 
     const agora = this.relogio.agora();
-    const todos = this.profissionais.listar();
+    const consultas = this.consultas.listar({ de, ate, profissionalId: filtro });
+    const comHistorico = new Set(consultas.map((consulta) => consulta.profissionalId));
+    const todos = this.profissionais.listar(true).filter((p) => p.ativo || comHistorico.has(p.id));
     return {
       hoje: agora.data,
       horaAtual: agora.hora,
       de,
       ate,
       profissionais: restricao ? todos.filter((p) => p.id === restricao) : todos,
-      consultas: this.consultas.listar({ de, ate, profissionalId: filtro }),
+      consultas,
     };
   }
 
@@ -75,7 +77,7 @@ export class AgendaQueryEngine {
     if (alvo === undefined || !Number.isInteger(alvo) || alvo <= 0) {
       throw new ErroDeValidacao("Selecione um veterinário para consultar as próximas consultas.");
     }
-    const profissional = this.profissionais.buscarPorId(alvo);
+    const profissional = this.profissionais.buscarPorId(alvo, true);
     if (!profissional) throw new ErroNaoEncontrado("Veterinário não encontrado.");
 
     const agora = this.relogio.agora();

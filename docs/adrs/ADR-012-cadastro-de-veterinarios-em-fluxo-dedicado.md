@@ -2,11 +2,14 @@
 
 - **Status:** Aceito
 - **Data:** 12/11/2026
+- **Etapa:** Final
 - **Origem:** Decisão de produto durante a implementação do REQ 06.
 
 ## Contexto
 
 O REQ 06 introduziu um fluxo próprio para cadastrar veterinários. Esse fluxo cria, em uma única operação, o cadastro profissional, a conta de acesso vinculada e a senha provisória, com gestão restrita à administração. A tela genérica `/usuarios/novo` também permitia escolher o perfil Veterinário e associar manualmente uma agenda, duplicando a criação e separando dados que precisam permanecer vinculados.
+
+Na Etapa 2, a [ADR-008](ADR-008-selecao-escopo-etapa-2.md) manteve os veterinários pré-cadastrados, e a [ADR-011](ADR-011-itens-adiados-e-ajustes-de-interface.md) registrou as telas entregues naquele recorte. O fluxo dedicado supera a dependência de pré-cadastro para incluir novos profissionais na agenda. Ele mantém o vínculo profissional usado pela autorização da [ADR-006](ADR-006-autenticacao-jwt-rbac.md) e reutiliza a troca obrigatória da senha provisória descrita na [ADR-010](ADR-010-detalhamento-da-autenticacao.md).
 
 ## Decisão
 

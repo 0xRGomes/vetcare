@@ -3,7 +3,7 @@
 import { dataValida, horaValida } from "@/lib/datas";
 import { ErroDeConflito, ErroDeValidacao, ErroNaoEncontrado } from "@/server/domain/erros";
 import { MOTIVOS_CONSULTA, type ConsultaDetalhada, type MotivoConsulta, type Sessao } from "@/server/domain/modelos";
-import type { AnimalRepository, ConsultaRepository, ProfissionalRepository, Relogio } from "@/server/domain/repositorios";
+import type { AnimalRepository, ConsultaRepository, ProfissionalRepository, Relogio, TransacaoRepository } from "@/server/domain/repositorios";
 import type { RBACManager } from "@/server/app/auth/RBACManager";
 import type { Horario, SlotConflictManager } from "./SlotConflictManager";
 
@@ -15,14 +15,18 @@ export class AgendamentoService {
     private readonly conflitos: SlotConflictManager,
     private readonly rbac: RBACManager,
     private readonly relogio: Relogio,
+    private readonly transacao: TransacaoRepository,
   ) {}
 
   /** Horários de um profissional em uma data, marcando os ocupados. */
-  horariosDisponiveis(sessao: Sessao, profissionalId: number, data: unknown): { atende: boolean; horarios: Horario[] } {
+  horariosDisponiveis(sessao: Sessao, profissionalId: number, data: unknown, animalId?: number): { atende: boolean; horarios: Horario[] } {
     this.rbac.exigir(sessao, "agenda", "escrever");
     if (!dataValida(data)) throw new ErroDeValidacao("Data inválida.", "data");
     const profissional = this.profissional(profissionalId);
-    return { atende: this.conflitos.atendeNoDia(profissional, data), horarios: this.conflitos.horarios(profissional, data) };
+    if (animalId !== undefined && (!Number.isInteger(animalId) || !this.animais.buscarPorId(animalId))) {
+      throw new ErroNaoEncontrado("Animal não encontrado.");
+    }
+    return { atende: this.conflitos.atendeNoDia(profissional, data), horarios: this.conflitos.horarios(profissional, data, animalId) };
   }
 
   agendar(sessao: Sessao, entrada: Record<string, unknown>): ConsultaDetalhada {
@@ -33,23 +37,21 @@ export class AgendamentoService {
     const motivo = (entrada.motivo ?? MOTIVOS_CONSULTA[0]) as MotivoConsulta;
     if (!MOTIVOS_CONSULTA.includes(motivo)) throw new ErroDeValidacao("Motivo inválido.", "motivo");
 
-    const animalId = Number(entrada.animalId);
-    const animal = Number.isInteger(animalId) ? this.animais.buscarPorId(animalId) : null;
-    if (!animal) throw new ErroNaoEncontrado("Animal não encontrado. Cadastre o animal antes de agendar.");
-    const profissional = this.profissional(Number(entrada.profissionalId));
+    return this.transacao.executar(() => {
+      const animalId = Number(entrada.animalId);
+      const animal = Number.isInteger(animalId) ? this.animais.buscarPorId(animalId) : null;
+      if (!animal) throw new ErroNaoEncontrado("Animal não encontrado. Cadastre o animal antes de agendar.");
+      const profissional = this.profissional(Number(entrada.profissionalId));
+      const impedimento = this.conflitos.impedimento(profissional, data, hora, animal.id);
+      if (impedimento) throw new ErroDeConflito(impedimento);
 
-    const impedimento = this.conflitos.impedimento(profissional, data, hora);
-    if (impedimento) throw new ErroDeConflito(impedimento);
-    if (this.consultas.existeParaAnimal(animal.id, data, hora)) {
-      throw new ErroDeConflito(`${animal.nome} já tem outra consulta neste horário.`);
-    }
-
-    const id = this.consultas.criar(
-      { animalId: animal.id, profissionalId: profissional.id, data, hora, motivo },
-      sessao.usuarioId,
-      this.relogio.agora().instante.toISOString(),
-    );
-    return this.consultas.buscarPorId(id)!;
+      const id = this.consultas.criar(
+        { animalId: animal.id, profissionalId: profissional.id, data, hora, motivo },
+        sessao.usuarioId,
+        this.relogio.agora().instante.toISOString(),
+      );
+      return this.consultas.buscarPorId(id)!;
+    });
   }
 
   cancelar(sessao: Sessao, id: number): ConsultaDetalhada {

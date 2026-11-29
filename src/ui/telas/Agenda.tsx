@@ -5,32 +5,17 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { dataBR, dataCurta, dataMedia, dataValida, dataPorExtenso, diaCurto, diaDaSemana, diaDoMes, hojeLocal, horaDeMinutos, inicioDaSemana, minutos, somarDias } from "@/lib/datas";
+import { dataBR, dataCurta, dataMedia, dataValida, dataPorExtenso, diaCurto, diaDoMes, hojeLocal, inicioDaSemana, somarDias } from "@/lib/datas";
 import { api, mensagemDe } from "../api";
 import { TopoCelular, useCasca } from "../Casca";
 import { CAMINHOS, Traco } from "../icones";
 import { corDoStatus } from "../status";
-import type { Agenda as DadosDaAgenda, Consulta, Profissional } from "../tipos";
+import type { Agenda as DadosDaAgenda } from "../tipos";
 import { useDados } from "../useDados";
+import { gradeDiaria } from "./gradeDiaria";
 
 type Visao = "dia" | "semana" | "prof";
 type EscopoProfissional = "dia" | "futuras";
-
-const PASSO = 30;
-
-/** Linhas da grade do dia: do início da primeira jornada ao fim da última. */
-function horasDoDia(profissionais: Profissional[], consultas: Consulta[], data: string): string[] {
-  const emEscala = profissionais.filter((p) => p.dias.includes(diaDaSemana(data)));
-  const inicios = [...emEscala.map((p) => minutos(p.horaInicio)), ...consultas.map((c) => minutos(c.hora))];
-  const fins = [...emEscala.map((p) => minutos(p.horaFim)), ...consultas.map((c) => minutos(c.hora) + PASSO)];
-  if (inicios.length === 0) return [];
-  const horas: string[] = [];
-  for (let m = Math.min(...inicios); m < Math.max(...fins); m += PASSO) horas.push(horaDeMinutos(m));
-  return horas;
-}
-
-const atende = (p: Profissional, data: string, hora: string) =>
-  p.dias.includes(diaDaSemana(data)) && minutos(hora) >= minutos(p.horaInicio) && minutos(hora) + PASSO <= minutos(p.horaFim);
 
 export function Agenda() {
   const { celular, permissoes } = useCasca();
@@ -57,7 +42,7 @@ export function Agenda() {
   };
 
   const segunda = inicioDaSemana(data);
-  const { dados, erro, atualizadoAs, recarregar } = useDados<DadosDaAgenda>(`/api/agenda?de=${segunda}&ate=${somarDias(segunda, 6)}`, 30_000);
+  const { dados, erro, atualizadoAs, recarregar, carregando } = useDados<DadosDaAgenda>(`/api/agenda?de=${segunda}&ate=${somarDias(segunda, 6)}`, 30_000);
 
   useEffect(() => {
     const dialogo = dialogoCancelamento.current;
@@ -69,10 +54,11 @@ export function Agenda() {
   const hoje = dados?.hoje ?? hojeLocal();
   const profissionais = dados?.profissionais ?? [];
   const todas = dados?.consultas ?? [];
-  const ativas = todas.filter((c) => c.status !== "Cancelada");
-  const doDia = ativas.filter((c) => c.data === data);
-  const horas = horasDoDia(profissionais, doDia, data);
-  const diasDaSemana = [0, 1, 2, 3, 4, 5].map((n) => somarDias(segunda, n));
+  const inativos = new Set(profissionais.filter((p) => !p.ativo).map((p) => p.id));
+  const consultasDaGrade = todas.filter((c) => c.status !== "Cancelada" || inativos.has(c.profissionalId));
+  const doDia = consultasDaGrade.filter((c) => c.data === data);
+  const { horas, colunas: grade } = gradeDiaria(profissionais, doDia, data);
+  const diasDaSemana = [0, 1, 2, 3, 4, 5, 6].map((n) => somarDias(segunda, n));
   const prof = profissionais.find((p) => p.id === profSelecionado) ?? profissionais[0];
   const urlFuturasDoProf = visao === "prof" && escopoProfissional === "futuras" && prof
     ? `/api/agenda?todas=1&profissional=${prof.id}`
@@ -303,7 +289,7 @@ export function Agenda() {
           {visao === "semana" && (
             <div className="stack" style={{ gap: 12 }}>
               {diasDaSemana.map((d) => {
-                const itens = ativas.filter((c) => c.data === d);
+                const itens = consultasDaGrade.filter((c) => c.data === d);
                 const destaque = d === hoje;
                 return (
                   <section key={d} className="card" style={{ padding: 0, overflow: "hidden" }}>
@@ -346,7 +332,7 @@ export function Agenda() {
               <div className="chips">
                 {profissionais.map((p) => (
                   <button key={p.id} type="button" className="chip" aria-pressed={p.id === prof?.id} onClick={() => selecionarProfissional(p.id)}>
-                    {p.nome}
+                    {p.nome}{!p.ativo && " · Inativo"}
                   </button>
                 ))}
               </div>
@@ -430,7 +416,7 @@ export function Agenda() {
           <h1>{titulo}</h1>
           <p className="sub">
             {visao === "semana"
-              ? `Semana de ${dataCurta(segunda)} a ${dataBR(somarDias(segunda, 5))}`
+              ? `Semana de ${dataCurta(segunda)} a ${dataBR(somarDias(segunda, 6))}`
               : visao === "prof" && escopoProfissional === "futuras"
                 ? `Todas as consultas futuras${prof ? ` de ${prof.nome}` : ""}`
                 : dataPorExtenso(data)}
@@ -489,28 +475,31 @@ export function Agenda() {
                   <div className="d-grid-head" style={{ gridTemplateColumns: colunas }}>
                     <div>Hora</div>
                     {profissionais.map((p) => (
-                      <div key={p.id}>{p.nome}</div>
+                      <div key={p.id}>{p.nome}{!p.ativo && " · Inativo"}</div>
                     ))}
                   </div>
                   {horas.map((hora) => (
                     <div key={hora} className="d-grid-row" style={{ gridTemplateColumns: colunas }}>
                       <div className="hora">{hora}</div>
-                      {profissionais.map((p) => {
-                        const c = doDia.find((x) => x.hora === hora && x.profissionalId === p.id);
+                      {grade.map(({ profissional: p, consultasPorHora, horarios }) => {
+                        const nestaHora = consultasPorHora.get(hora) ?? [];
+                        const disponibilidade = horarios.get(hora);
                         return (
                           <div key={p.id} className="cel">
-                            {c ? (
-                              <button type="button" className="d-cons" aria-pressed={c.id === selecionada} onClick={() => setSelecionada(c.id)} style={corDoStatus(c.status)}>
+                            {nestaHora.length > 0 ? nestaHora.map((c) => (
+                              <button key={c.id} type="button" className="d-cons" aria-pressed={c.id === selecionada} onClick={() => setSelecionada(c.id)} style={corDoStatus(c.status)}>
                                 <b>{c.animal.nome}</b>
                                 <span>
                                   {c.tutor.nome} · {c.status}
                                 </span>
                               </button>
-                            ) : !atende(p, data, hora) ? (
-                              <span className="d-fora" aria-label="Fora do horário de atendimento">
-                                —
-                              </span>
-                            ) : permissoes.agendar && futuro(data, hora) ? (
+                            )) : !disponibilidade ? (
+                              <span className="d-fora" aria-label="Fora dos horários de início da jornada">—</span>
+                            ) : disponibilidade === "ocupado" ? (
+                              <span className="d-fora">Ocupado</span>
+                            ) : !futuro(data, hora) || !dados || carregando || erro ? (
+                              <span className="d-fora">—</span>
+                            ) : permissoes.agendar ? (
                               <Link className="d-livre" href={`/agenda/novo?profissional=${p.id}&data=${data}&hora=${hora}`}>
                                 Livre
                               </Link>
@@ -528,9 +517,9 @@ export function Agenda() {
 
           {visao === "semana" && (
             <div style={{ overflowX: "auto" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(150px, 1fr))", minWidth: 900 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(150px, 1fr))", minWidth: 1050 }}>
                 {diasDaSemana.map((d, i) => {
-                  const itens = ativas.filter((c) => c.data === d);
+                  const itens = consultasDaGrade.filter((c) => c.data === d);
                   const destaque = d === hoje;
                   return (
                     <div key={d} style={{ borderLeft: i ? "1px solid #DCE3EF" : 0, display: "flex", flexDirection: "column" }}>
@@ -575,7 +564,7 @@ export function Agenda() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {profissionais.map((p) => (
                     <button key={p.id} type="button" className="d-chip" aria-pressed={p.id === prof?.id} onClick={() => selecionarProfissional(p.id)}>
-                      {p.nome}
+                      {p.nome}{!p.ativo && " · Inativo"}
                     </button>
                   ))}
                 </div>
