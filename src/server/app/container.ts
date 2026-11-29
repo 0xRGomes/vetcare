@@ -1,6 +1,11 @@
 // Raiz de composição: liga os serviços de Aplicação às implementações de Infraestrutura.
 // É o único ponto em que a Aplicação conhece classes concretas da Infraestrutura.
 
+import { ClinicaSqlite } from "@/server/infra/db/ClinicaSqlite";
+import { ClinicalRecordService } from "./prontuario/ClinicalRecordService";
+import { PrescriptionEngine } from "./prontuario/PrescriptionEngine";
+import { VaccineManager } from "./prontuario/VaccineManager";
+import { auditoriaClinica } from "./prontuario/auditoria";
 import type { DatabaseSync } from "node:sqlite";
 import { abrirBanco } from "@/server/infra/db/conexao";
 import { bancoVazio, carregarDadosIniciais } from "@/server/infra/db/dados-iniciais";
@@ -59,8 +64,16 @@ export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSis
   const sessoes = new TokenSessionService(emissorJwt, usuarios);
   const conflitos = new SlotConflictManager(consultas, relogio);
 
+  const repoClinico = new ClinicaSqlite(db);
+  const auditar = auditoriaClinica(auditoria, relogio);
   return {
     rbac,
+    clinica: new ClinicalRecordService(repoClinico, consultas, auditar, transacao, rbac, relogio),
+    vacinas: new VaccineManager(repoClinico, transacao, rbac, relogio, auditar),
+    prescricoes: new PrescriptionEngine(repoClinico, rbac, auditar, async ficha => {
+      const { pdfPrescricao } = await import("@/server/infra/documentos/prescricao");
+      return pdfPrescricao(ficha);
+    }),
     sessoes,
     auth: new AuthService(usuarios, hashScrypt, sessoes, auditoria, relogio),
     usuarios: new UsuarioService(usuarios, profissionais, hashScrypt, auditoria, rbac, relogio, transacao),

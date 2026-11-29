@@ -52,12 +52,13 @@ export async function rotaAutenticada(
   req: NextRequest,
   executar: (ctx: Contexto) => unknown | Promise<unknown>,
   { status = 200, permitirSenhaProvisoria = false }: Opcoes = {},
-): Promise<NextResponse> {
+): Promise<Response> {
   try {
     conferirOrigem(req);
     const sessao = await exigirSessao();
     if (sessao.trocarSenha && !permitirSenhaProvisoria) throw new ErroAcessoNegado("Defina sua senha antes de continuar.");
     const resultado = await executar({ req, sessao, s: servicos() });
+    if (resultado instanceof Response) return resultado;
     return NextResponse.json(resultado ?? { ok: true }, { status, headers: { "Cache-Control": "no-store" } });
   } catch (erro) {
     return respostaDeErro(erro);

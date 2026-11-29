@@ -485,3 +485,52 @@ body{-webkit-text-size-adjust:100%}
 .m .vet-dias button { width: 100%; height: 48px; border-radius: 12px; padding: 0; }
 .d .vet-salvar .d-btn { flex: 1 1 140px; height: 48px; }
 .d .vet-salvar .d-btn2 { flex: 1 1 100px; height: 48px; }
+
+/* Ficha clínica e prontuário */
+.clin-bloco { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.clinica h2,.clinica h3,.clinica p { margin: 0; }
+.clinica h2 { color: #0b3a8f; font-size: 22px; }
+.clinica h3 { font-size: 17px; }
+.clinica label { display: grid; gap: 6px; min-width: 0; font-size: 14px; font-weight: 600; }
+.clinica textarea.inp { height: auto; padding: 10px 12px; resize: vertical; }
+.clin-paciente { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 24px; background: #0b3a8f; color: white; border-radius: 16px; }
+.clin-paciente > div { flex: 1 1 230px; }
+.clinica .clin-paciente h1 { color: white; margin: 2px 0; }
+.clin-paciente .pawbox { background: #5271ff; padding: 12px; border-radius: 14px; }
+.clin-colunas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); gap: 24px; align-items: start; }
+.clin-vitais,.clin-indicadores { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.clin-item { border-top: 1px solid #dce3ef; padding-top: 12px; display: grid; gap: 10px; }
+.clinica dl { margin: 12px 0; display: grid; gap: 10px; }
+.clinica dt { color: #5b6782; font-size: 14px; }
+.clinica dd { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.clinica summary { cursor: pointer; font-weight: 700; }
+.clin-nota { background: #e6ebff; color: #0b3a8f; padding: 14px; border-radius: 12px; }
+.clin-link { justify-self: start; background: none; border: 0; color: #0b3a8f; cursor: pointer; text-decoration: underline; }
+.clinica [role=alert] { color: #9b1c1c; }
+.m .clin-colunas { grid-template-columns: minmax(0,1fr); gap: 16px; }
+.m .clin-indicadores { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.m .clinica .d-card,.m .clin-paciente { padding: 16px; }
+.clin-paciente .eyebrow { color: #c8d6ff; }
+.clin-paciente p { color: #e3eaff; }
+.d .clin-paciente .pawbox { width: 64px; height: 64px; display: grid; place-items: center; }
+.m .clin-paciente .pawbox { background: #5271ff; padding: 0; }
+.clinica h1 { color: #0b3a8f; margin: 4px 0; }
+.clinica header h2 { margin-top: 4px; }
+.clin-opcoes { border: 0; margin: 0; padding: 0; min-width: 0; }
+.clin-opcoes legend { font-weight: 700; margin-bottom: 8px; }
+.clin-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.clin-valor { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #dce3ef; padding-top: 10px; }
+.d .clin-medicamento { grid-template-columns: 2fr 1fr 1fr 1fr; }
+.d .clin-medicamento .clin-link { grid-column: 1 / -1; }
+.clin-abas { display: flex; border-bottom: 2px solid #dce3ef; }
+.clin-abas button { font: 600 15px 'Barlow', sans-serif; padding: 12px 20px; background: none; color: #5b6782; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.clin-abas button[aria-pressed=true] { border-bottom-color: #5271ff; color: #0b3a8f; }
+.clinica summary small { color: #5b6782; font-family: 'DM Mono', monospace; font-weight: 400; }
+.clinica summary strong { margin: 0 12px; }
+.clinica summary span { color: #5b6782; font-weight: 500; }
+.clin-carteira { overflow-x: auto; }
+.clin-carteira table { width: 100%; border-collapse: collapse; text-align: left; }
+.clin-carteira td,.clin-carteira th { padding: 12px 8px; border-bottom: 1px solid #dce3ef; }
+.clin-carteira th { background: #f4f6fb; color: #5b6782; }
+.m .clin-indicadores > :last-child { grid-column: 1 / -1; }
+.m .clinica summary strong,.m .clinica summary span { display: block; margin: 4px 0 0; }

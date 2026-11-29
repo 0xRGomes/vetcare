@@ -416,6 +416,10 @@ export class SqliteConsultaRepository implements ConsultaRepository {
     return l ? paraConsulta(l) : null;
   }
 
+  atualizarStatusClinico(id: number, status: "Em atendimento" | "Concluída") {
+    this.db.prepare("UPDATE consultas SET status=? WHERE id=?").run(status, id);
+  }
+
   cancelar(id: number) {
     const r = this.db
       .prepare("UPDATE consultas SET status = 'Cancelada' WHERE id = ? AND status IN ('Agendada','Confirmada')")

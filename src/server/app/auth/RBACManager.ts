@@ -4,7 +4,7 @@
 import { ErroAcessoNegado } from "@/server/domain/erros";
 import type { Perfil, Sessao } from "@/server/domain/modelos";
 
-export type Modulo = "usuarios" | "tutores-e-animais" | "veterinarios" | "agenda";
+export type Modulo = "usuarios" | "tutores-e-animais" | "veterinarios" | "agenda" | "clinica";
 export type Nivel = "total" | "leitura" | "propria-agenda" | "sem-acesso";
 export type Acao = "ler" | "escrever";
 
@@ -13,9 +13,11 @@ export const ROTULO_DO_MODULO: Record<Modulo, string> = {
   "tutores-e-animais": "Tutores e animais",
   veterinarios: "Veterinários",
   agenda: "Agenda",
+  clinica: "Prontuário e atendimento",
 };
 
 export const MATRIZ_DE_PERMISSOES: Record<Modulo, Record<Perfil, Nivel>> = {
+  clinica: { ADMINISTRADOR: "leitura", RECEPCIONISTA: "sem-acesso", VETERINARIO: "total" },
   usuarios: { ADMINISTRADOR: "total", RECEPCIONISTA: "sem-acesso", VETERINARIO: "sem-acesso" },
   "tutores-e-animais": { ADMINISTRADOR: "total", RECEPCIONISTA: "total", VETERINARIO: "leitura" },
   veterinarios: { ADMINISTRADOR: "total", RECEPCIONISTA: "leitura", VETERINARIO: "leitura" },
@@ -51,6 +53,8 @@ export class RBACManager {
   /** Resumo das permissões, usado pela interface para exibir ou ocultar ações. */
   permissoes(sessao: Sessao) {
     return {
+      lerClinica: this.pode(sessao.perfil, "clinica", "ler"),
+      escreverClinica: this.pode(sessao.perfil, "clinica", "escrever"),
       inicio: this.nivel(sessao.perfil, "agenda") === "total",
       agendar: this.pode(sessao.perfil, "agenda", "escrever"),
       editarCadastros: this.pode(sessao.perfil, "tutores-e-animais", "escrever"),

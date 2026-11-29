@@ -451,3 +451,210 @@ describe("REQ 09 — Consultar agenda", () => {
     assert.equal(resumo.proximosDias.length, 3);
   });
 });
+
+describe("Módulo clínico — REQs 10–13", () => {
+  // Thor já está em atendimento na agenda de demonstração, sem ficha prévia.
+  function consultaDeThor() {
+    return Number(
+      db.prepare("SELECT id FROM consultas WHERE animal_id=1 AND data=? AND hora='09:00'").get(relogio.agora().data)!.id,
+    );
+  }
+  const registro = {
+    queixa: "Avaliação",
+    diagnostico: "Diagnóstico registrado",
+    observacoes: "Exame registrado",
+    peso: 10.5,
+    temperatura: 38,
+    frequenciaCardiaca: 90,
+    procedimentos: [
+      { descricao: "Exame realizado", valorCentavos: 1250 },
+      { descricao: "Retorno", valorCentavos: null },
+    ],
+    medicamentos: [
+      { nome: "Medicamento de teste", dose: "Dose registrada", frequencia: "Frequência registrada", duracao: "Duração registrada" },
+    ],
+  };
+  const vacina = { nome: "Vacina de teste", lote: "L001", aplicacao: "2026-11-10", proximaDose: "2026-12-10" };
+
+  it("REQ 10 — abre uma ficha por consulta, protege versões e conclui a agenda na mesma transação", () => {
+    const id = consultaDeThor();
+    assert.equal(s.clinica.iniciar(veterinario, id).versao, 1);
+    assert.equal(
+      status(() => s.clinica.iniciar(veterinario, id)),
+      409,
+    );
+    assert.equal(s.clinica.ficha(admin, id).consulta.status, "Em atendimento");
+    assert.equal(
+      status(() => s.clinica.salvar(veterinario, id, { ...registro, finalizar: true, versao: 1, diagnostico: " " })),
+      400,
+    );
+    const editado = s.clinica.salvar(veterinario, id, { ...registro, finalizar: false, versao: 1 });
+    assert.equal(editado.finalizadoEm, null);
+    assert.equal(s.clinica.prontuario(veterinario, 1).atendimentos.length, 0);
+    assert.equal(
+      status(() => s.clinica.salvar(veterinario, id, { ...registro, finalizar: true, versao: 1 })),
+      409,
+    );
+    const salvo = s.clinica.salvar(veterinario, id, { ...registro, finalizar: true, versao: editado.versao });
+    assert.ok(salvo.finalizadoEm);
+    assert.deepEqual(salvo.registro, registro);
+    assert.equal(s.clinica.ficha(admin, id).consulta.status, "Concluída");
+    assert.equal(
+      status(() => s.clinica.salvar(veterinario, id, { ...registro, finalizar: false, versao: salvo.versao })),
+      409,
+    );
+  });
+
+  it("REQ 10 — rejeita consulta futura, cancelada, alheia ou inexistente", () => {
+    const id = consultaDeThor();
+    const alheia = Number(
+      db.prepare("SELECT id FROM consultas WHERE profissional_id<>? LIMIT 1").get(veterinario.profissionalId!)!.id,
+    );
+    assert.equal(
+      status(() => s.clinica.ficha(veterinario, alheia)),
+      403,
+    );
+    assert.equal(
+      status(() => s.clinica.iniciar(veterinario, alheia)),
+      403,
+    );
+    assert.equal(
+      status(() => s.clinica.iniciar(veterinario, 99999)),
+      404,
+    );
+    db.prepare("UPDATE consultas SET data=? WHERE id=?").run("2027-01-04", id);
+    assert.equal(
+      status(() => s.clinica.iniciar(veterinario, id)),
+      409,
+    );
+    db.prepare("UPDATE consultas SET data=?, status='Cancelada' WHERE id=?").run(relogio.agora().data, id);
+    assert.equal(
+      status(() => s.clinica.iniciar(veterinario, id)),
+      409,
+    );
+    assert.equal(s.clinica.ficha(admin, id).atendimento, null);
+  });
+
+  it("desfaz a abertura e a finalização se um dos registros da transação falhar", () => {
+    const id = consultaDeThor();
+    db.prepare("UPDATE consultas SET status='Confirmada' WHERE id=?").run(id);
+    const interromper = () =>
+      db.exec("CREATE TRIGGER falha_auditoria BEFORE INSERT ON auditoria BEGIN SELECT RAISE(ABORT, 'falha de teste'); END");
+    interromper();
+    assert.throws(() => s.clinica.iniciar(veterinario, id), /falha de teste/);
+    db.exec("DROP TRIGGER falha_auditoria");
+    assert.equal(s.clinica.ficha(admin, id).consulta.status, "Confirmada");
+    assert.equal(s.clinica.ficha(admin, id).atendimento, null);
+    s.clinica.iniciar(veterinario, id);
+    interromper();
+    assert.throws(() => s.clinica.salvar(veterinario, id, { ...registro, versao: 1, finalizar: true }), /falha de teste/);
+    db.exec("DROP TRIGGER falha_auditoria");
+    const ficha = s.clinica.ficha(admin, id);
+    assert.equal(ficha.consulta.status, "Em atendimento");
+    assert.equal(ficha.atendimento?.versao, 1);
+    assert.equal(ficha.atendimento?.finalizadoEm, null);
+  });
+
+  it("REQ 11 — preserva vínculos, identificação histórica e trilha após alterações cadastrais", () => {
+    const id = consultaDeThor();
+    s.clinica.iniciar(veterinario, id);
+    s.clinica.salvar(veterinario, id, { ...registro, finalizar: true, versao: 1 });
+    db.prepare("UPDATE profissionais SET nome='Nome atualizado' WHERE id=?").run(veterinario.profissionalId!);
+    s.animais.excluir(recepcao, 1);
+    const novaLeitura = montarServicos(db, relogio).clinica.prontuario(admin, 1);
+    assert.equal(novaLeitura.paciente.ativo, false);
+    assert.equal(novaLeitura.atendimentos[0].consultaId, id);
+    assert.equal(novaLeitura.atendimentos[0].paciente, "Thor");
+    assert.equal(novaLeitura.atendimentos[0].veterinario, veterinario.nome);
+    assert.deepEqual(novaLeitura.atendimentos[0].registro, registro);
+    assert.equal(s.clinica.prontuario(admin, 2).atendimentos.length, 0);
+    const trilha = s.usuarios
+      .painel(admin)
+      .auditoria.map((a) => a.descricao)
+      .join("\n");
+    assert.match(trilha, /finalizou o atendimento/);
+    assert.match(trilha, /Beatriz Santos .*consultou o prontuário/);
+  });
+
+  it("REQ 12 — valida aplicação, lote e próxima dose, preservando o histórico de cada animal", () => {
+    for (const invalida of [
+      { ...vacina, lote: " " },
+      { ...vacina, nome: "" },
+      { ...vacina, aplicacao: "2026-02-31" },
+      { ...vacina, aplicacao: AMANHA },
+      { ...vacina, proximaDose: vacina.aplicacao },
+    ]) {
+      assert.equal(
+        status(() => s.vacinas.vacinar(veterinario, 1, invalida)),
+        400,
+      );
+    }
+    s.vacinas.vacinar(veterinario, 1, vacina);
+    assert.equal(
+      status(() => s.vacinas.vacinar(veterinario, 1, { ...vacina, lote: "l001" })),
+      409,
+    );
+    const [dose] = s.clinica.prontuario(admin, 1).vacinas;
+    assert.deepEqual({ ...dose }, { ...vacina, id: dose.id, veterinario: veterinario.nome });
+    assert.equal(s.clinica.prontuario(admin, 2).vacinas.length, 0);
+    assert.equal(
+      status(() => s.vacinas.vacinar(veterinario, 99999, vacina)),
+      404,
+    );
+  });
+
+  it("REQ 13 — emite PDF somente após a finalização de ficha com prescrição completa", async () => {
+    const id = consultaDeThor();
+    s.clinica.iniciar(veterinario, id);
+    assert.equal(
+      status(() => s.prescricoes.prescricao(admin, id)),
+      404,
+    );
+    assert.equal(
+      status(() =>
+        s.clinica.salvar(veterinario, id, { ...registro, versao: 1, finalizar: true, medicamentos: [{ nome: "Incompleto" }] }),
+      ),
+      400,
+    );
+    s.clinica.salvar(veterinario, id, { ...registro, versao: 1, finalizar: true });
+    const prescricao = s.prescricoes.prescricao(admin, id);
+    assert.deepEqual(prescricao.registro.medicamentos, registro.medicamentos);
+    assert.equal(prescricao.crmv, "04821");
+    assert.equal(
+      Buffer.from(await s.prescricoes.emitirPdf(admin, id))
+        .subarray(0, 5)
+        .toString(),
+      "%PDF-",
+    );
+  });
+
+  it("restringe escritas ao veterinário e recusa todo acesso clínico da recepção", () => {
+    const id = consultaDeThor();
+    for (const perfil of [admin, recepcao]) {
+      assert.equal(
+        status(() => s.clinica.iniciar(perfil, id)),
+        403,
+      );
+      assert.equal(
+        status(() => s.clinica.salvar(perfil, id, {})),
+        403,
+      );
+      assert.equal(
+        status(() => s.vacinas.vacinar(perfil, 1, vacina)),
+        403,
+      );
+    }
+    assert.equal(
+      status(() => s.clinica.ficha(recepcao, id)),
+      403,
+    );
+    assert.equal(
+      status(() => s.clinica.prontuario(recepcao, 1)),
+      403,
+    );
+    assert.equal(
+      status(() => s.prescricoes.prescricao(recepcao, id)),
+      403,
+    );
+  });
+});

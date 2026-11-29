@@ -75,6 +75,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_consultas_profissional_horario
 CREATE UNIQUE INDEX IF NOT EXISTS ux_consultas_animal_horario
   ON consultas(animal_id, data, hora) WHERE status <> 'Cancelada';
 CREATE INDEX IF NOT EXISTS ix_consultas_data ON consultas(data, hora);
+
+CREATE TABLE IF NOT EXISTS atendimentos (
+  consulta_id INTEGER PRIMARY KEY REFERENCES consultas(id),
+  iniciado_em TEXT NOT NULL,
+  finalizado_em TEXT,
+  versao INTEGER NOT NULL DEFAULT 1,
+  paciente TEXT NOT NULL,
+  tutor TEXT NOT NULL,
+  veterinario TEXT NOT NULL,
+  crmv TEXT NOT NULL,
+  registro TEXT NOT NULL CHECK(json_valid(registro))
+);
+CREATE TABLE IF NOT EXISTS vacinacoes (
+  id INTEGER PRIMARY KEY,
+  animal_id INTEGER NOT NULL REFERENCES animais(id),
+  profissional_id INTEGER NOT NULL REFERENCES profissionais(id),
+  veterinario TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  aplicacao TEXT NOT NULL,
+  lote TEXT NOT NULL,
+  proxima_dose TEXT,
+  UNIQUE(animal_id, nome COLLATE NOCASE, aplicacao, lote COLLATE NOCASE)
+);
+CREATE INDEX IF NOT EXISTS ix_consultas_animal_data ON consultas(animal_id, data);
 `;
 
 /** Colunas acrescentadas depois da primeira versão: [tabela, coluna, definição]. */

@@ -93,6 +93,7 @@ export interface ConsultaRepository {
   /** Lança ErroDeConflito se o horário do profissional já estiver ocupado. */
   criar(dados: Omit<Consulta, "id" | "status">, criadoPor: number, criadoEm: string): number;
   buscarPorId(id: number): ConsultaDetalhada | null;
+  atualizarStatusClinico(id: number, status: "Em atendimento" | "Concluída"): void;
   cancelar(id: number): boolean;
   temConsultasProtegidasDoProfissional(profissionalId: number, aPartirDe: string, hora: string): boolean;
   temConsultasProtegidasForaDoHorario(profissionalId: number, aPartirDe: string, hora: string, dias: number[], horaInicio: string, horaFim: string): boolean;

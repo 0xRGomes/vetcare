@@ -51,8 +51,8 @@ function itensDoMenu(p: Permissoes): Chave[] {
 
 function ativa(caminho: string): Chave {
   if (caminho.startsWith("/agenda/novo")) return "novo";
-  if (caminho.startsWith("/agenda")) return "agenda";
-  if (caminho.startsWith("/tutores")) return "tutores";
+  if (caminho.startsWith("/agenda") || caminho.startsWith("/atendimentos/")) return "agenda";
+  if (caminho.startsWith("/tutores") || caminho.startsWith("/prontuarios/")) return "tutores";
   if (caminho.startsWith("/veterinarios")) return "veterinarios";
   if (caminho.startsWith("/usuarios")) return "usuarios";
   return "inicio";

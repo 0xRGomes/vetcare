@@ -568,9 +568,10 @@ export function Tutores() {
                         </div>
                       </div>
                     </div>
-                    {(podeEditar || permissoes.agendar) && (
+                    {(podeEditar || permissoes.agendar || permissoes.lerClinica) && (
                       <div className="row" style={{ gap: 8 }}>
-                        {podeEditar && (
+                        {permissoes.lerClinica && <Link className={celular ? "btn2 sm" : "o"} href={`/prontuarios/${a.id}`}>Prontuário</Link>}
+                      {podeEditar && (
                           <Link className="btn2 sm" href={`/tutores/${t.id}/animais/${a.id}`}>
                             Editar
                           </Link>
@@ -745,8 +746,9 @@ export function Tutores() {
                     <span>{a.sexo}</span>
                     <span>Nasc. {dataBR(a.nascimento)}</span>
                   </div>
-                  {(podeEditar || permissoes.agendar) && (
+                  {(podeEditar || permissoes.agendar || permissoes.lerClinica) && (
                     <div className="btns">
+                      {permissoes.lerClinica && <Link className={celular ? "btn2 sm" : "o"} href={`/prontuarios/${a.id}`}>Prontuário</Link>}
                       {podeEditar && (
                         <Link className="o" href={`/tutores/${t.id}/animais/${a.id}`}>
                           Editar

@@ -1,6 +1,6 @@
 # Requisitos funcionais — Etapa Final
 
-A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O incremento validado para a Etapa Final reúne **8 de 17 requisitos implementados (47,1%)**, com **9 pendentes**.
+A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. Com o módulo clínico, são **12 de 17 requisitos implementados (70,6%)** e **5 pendentes**. Os REQs 14 e 15 compõem o próximo incremento, conforme a [ADR-013](adrs/ADR-013-escopo-funcional-etapa-final.md).
 
 | Meta | Requisitos completos | Percentual |
 | --- | --- | --- |
@@ -20,10 +20,10 @@ Atualize a situação, a etapa da entrega e a rastreabilidade de cada requisito 
 | 07 | Agendar consulta | Implementado | 2, validado na Final |
 | 08 | Cancelar consulta | Implementado | Final |
 | 09 | Consultar agenda | Implementado | 2, validado na Final |
-| 10 | Registrar atendimento | Pendente | — |
-| 11 | Manter prontuário | Pendente | — |
-| 12 | Registrar vacinação | Pendente | — |
-| 13 | Emitir prescrição | Pendente | — |
+| 10 | Registrar atendimento | Implementado | Final · Clínico |
+| 11 | Manter prontuário | Implementado | Final · Clínico |
+| 12 | Registrar vacinação | Implementado | Final · Clínico |
+| 13 | Emitir prescrição | Implementado | Final · Clínico |
 | 14 | Registrar pagamento | Pendente | — |
 | 15 | Dashboard financeiro | Pendente | — |
 | 16 | Notificar tutor | Pendente | — |
@@ -31,7 +31,7 @@ Atualize a situação, a etapa da entrega e a rastreabilidade de cada requisito 
 
 ## Critérios de aceite e evidências
 
-Os testes automatizados usam SQLite em memória. Os oito requisitos implementados também foram exercitados pela API em banco isolado, incluindo agendamentos concorrentes entre dois processos. No Chromium, foram validados os fluxos de agenda, agendamento, cancelamento e reativação de veterinários, com telas de desktop e celular.
+Os testes automatizados usam SQLite em memória. Os oito requisitos da base também foram exercitados pela API em banco isolado, incluindo agendamentos concorrentes entre dois processos. No Chromium, foram validados os fluxos de agenda, agendamento, cancelamento e reativação de veterinários, com telas de desktop e celular. O incremento clínico também foi exercitado no Chromium em 1440 × 960 e 390 × 844, da abertura pela agenda até a consulta do histórico, a vacinação e o download do PDF. A API foi exercitada com os três perfis em SQLite isolado.
 
 ### REQ 01 — Manter usuário
 
@@ -119,19 +119,25 @@ Recepção e administração consultam a agenda da clínica; o veterinário cons
 
 ### REQ 10 — Registrar atendimento
 
-Registrar queixa, sinais, exame, diagnóstico e procedimentos e finalizar o atendimento para inclusão no prontuário. Confirmar campos obrigatórios e regras de finalização.
+O veterinário abre uma ficha a partir de sua própria consulta do dia. A ficha identifica animal, tutor e profissional e admite queixa, peso, temperatura, frequência cardíaca, observações, diagnóstico e procedimentos.
+
+- A abertura coloca a consulta em atendimento. Uma segunda abertura, uma consulta cancelada ou concluída e uma edição sobre versão desatualizada são recusadas.
+- É possível salvar e retomar um rascunho. A finalização exige queixa e diagnóstico, conclui a consulta e preserva a ficha para leitura.
+- Cada procedimento conserva a descrição e o valor em centavos quando informado. Valor desconhecido permanece nulo.
 
 ### REQ 11 — Manter prontuário
 
-Consultar o histórico clínico do animal e os detalhes dos atendimentos, incluindo diagnóstico, procedimentos e prescrição. Confirmar operações de manutenção e permissões.
+O prontuário individual reúne atendimentos finalizados, procedimentos, observações, prescrições e vacinações. A ficha do animal e a agenda dão acesso ao histórico. A identificação registrada no atendimento permanece disponível após alterações cadastrais. Acessos e alterações clínicas ficam na auditoria.
+
+A administração consulta, veterinários mantêm os registros e a recepção não tem acesso clínico. A ficha de trabalho de um veterinário pertence à sua própria agenda. O prontuário reúne o histórico finalizado do animal, inclusive atendimentos de outros profissionais.
 
 ### REQ 12 — Registrar vacinação
 
-Registrar aplicações no prontuário e consultar histórico e próxima vacina. Confirmar campos obrigatórios e regras de reforço.
+O veterinário informa vacina, lote e data de aplicação. A aplicação deve estar entre o nascimento do animal e a data atual. Uma previsão de próxima dose, quando informada, deve ser posterior à aplicação. Repetir vacina, lote e data para o mesmo animal é recusado. A carteira exibe cada aplicação e sua previsão. Lembretes pertencem ao REQ 16.
 
 ### REQ 13 — Emitir prescrição
 
-Registrar medicamentos com dose, frequência e duração e emitir a prescrição. O protótipo exibe geração de PDF e envio ao tutor. Confirmar quais saídas integram o aceite.
+Cada medicamento exige nome, dosagem, frequência e duração. Ao finalizar um atendimento com medicamentos, a prescrição fica disponível para download em PDF na ficha e na seção de prescrições do prontuário. O documento identifica paciente, tutor, veterinário e CRMV.
 
 ### REQ 14 — Registrar pagamento
 
@@ -161,7 +167,11 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 | REQ 07 | `/agenda/novo` | `/api/consultas`, `/api/agenda/horarios` (aceita `animal`), `/api/profissionais` | `agendamento`: `AgendamentoService`, `SlotConflictManager` | "REQ 07 — Agendar consulta" |
 | REQ 08 | `/agenda` | `DELETE /api/consultas?id=` | `agendamento`: `AgendamentoService` | "REQ 08 — Cancelar consulta" |
 | REQ 09 | `/agenda`, `/inicio` | `/api/agenda`, `/api/inicio` | `agendamento`: `AgendaQueryEngine` | "REQ 09 — Consultar agenda" e regressões de grade nos REQs 06 e 07 |
+| REQ 10 | `/agenda` → `/atendimentos/:id` | GET, POST e PUT `/api/atendimentos/:id` (ID da consulta) | `ClinicalRecordService.ficha/iniciar/salvar` | Fluxo da ficha, duplicidade, concorrência de versões e permissões |
+| REQ 11 | `/prontuarios/:id` | GET `/api/prontuarios/:id` (ID do animal) | `ClinicalRecordService.prontuario` | Histórico, vínculos, auditoria e RBAC |
+| REQ 12 | Prontuário → Vacinas | POST `/api/prontuarios/:id/vacinas` | `VaccineManager.vacinar` | Aplicação, lote, próxima dose, duplicidade e perfil |
+| REQ 13 | Atendimento e prontuário → Prescrições | GET `/api/atendimentos/:id/prescricao` | `PrescriptionEngine.emitirPdf` | Campos obrigatórios, finalização, PDF e acesso |
 
 Os testes estão em `tests/servicos.test.ts` e rodam com `npm test`.
 
-Os REQs 03 e 10–17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.
+Os REQs 03 e 14–17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.

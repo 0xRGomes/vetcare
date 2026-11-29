@@ -3,7 +3,7 @@
 Sistema de gestão para clínica veterinária — **em desenvolvimento para a Etapa Final**.
 Disciplina Engenharia de Software I · Instituto de Computação · UFBA · Profa. Dra. Larissa Barbosa Leôncio Pinheiro.
 
-A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O incremento validado para a Etapa Final inclui **8 de 17 requisitos (47,1%)**, com cadastro e reativação de veterinários, cancelamento de consultas e validação de conflitos por intervalo.
+A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. Com atendimento, prontuário, vacinação e prescrição, o VetCare alcança **12 de 17 requisitos (70,6%)**. O próximo incremento previsto é o financeiro.
 
 | Requisito | Funcionalidade | Tela | Situação na contribuição |
 | --- | --- | --- | --- |
@@ -15,6 +15,10 @@ A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O incremento validado para a 
 | REQ 07 | Agendar consulta | `/agenda/novo` | Implementado |
 | REQ 08 | Cancelar consulta | `/agenda` | Implementado |
 | REQ 09 | Consultar agenda | `/agenda` e `/inicio` | Implementado |
+| REQ 10 | Registrar atendimento | `/atendimentos/:id` | Implementado |
+| REQ 11 | Manter prontuário | `/prontuarios/:id` | Implementado |
+| REQ 12 | Registrar vacinação | Prontuário → Vacinas | Implementado |
+| REQ 13 | Emitir prescrição | Atendimento e prontuário → PDF | Implementado |
 
 Acompanhe os 17 requisitos, os critérios de aceite e a rastreabilidade no [documento geral da Etapa Final](docs/requisitos.md). O [registro da Sprint](docs/requisitos-sprint.md) documenta a entrega histórica da Etapa 2.
 
@@ -37,9 +41,9 @@ O acesso é sempre por e-mail e senha. O banco começa com três contas, uma de 
 
 | Perfil | E-mail | O que pode fazer nesta etapa |
 | --- | --- | --- |
-| Administrador | `beatriz.santos@clinica.com.br` | Gestão de usuários e veterinários, cadastros, agendamento, cancelamento e agenda completa |
+| Administrador | `beatriz.santos@clinica.com.br` | Gestão de usuários e veterinários, cadastros, agendamento, cancelamento e agenda completa, com leitura clínica |
 | Recepcionista | `marina.lopes@clinica.com.br` | Cadastros de tutores e animais, consulta à equipe, agendamento, cancelamento e agenda completa |
-| Veterinário | `paulo.reis@clinica.com.br` | Consulta a própria agenda, a equipe e os cadastros em modo de leitura |
+| Veterinário | `paulo.reis@clinica.com.br` | Atende na própria agenda, consulta prontuários, registra vacinas e emite prescrições |
 
 Os demais usuários são criados pelo administrador em **Usuários e perfis**. Cada usuário novo recebe uma senha provisória e define a própria senha no primeiro acesso. Em **Veterinários**, a administração cadastra os dados profissionais e o sistema cria a conta vinculada com perfil Veterinário e senha provisória.
 
@@ -53,6 +57,10 @@ Os demais usuários são criados pelo administrador em **Usuários e perfis**. C
 6. Como **Recepcionista** ou **Administrador**, abra a consulta futura e confirme **Cancelar consulta**. Em **Por profissional**, consulte o registro cancelado na data e verifique que o horário pode ser agendado novamente.
 7. Como **Administrador**, abra **Veterinários**, cadastre um profissional com CRMV, especialidade, jornada e e-mail próprios e anote a senha provisória. Entre com a nova conta, defina a senha e confira a agenda restrita. Para editar ou remover o cadastro, volte ao perfil **Administrador**. A remoção exige resolver consultas futuras e atendimentos em andamento.
 8. Na lista **Veterinários**, localize o cadastro **Inativo**, escolha **Reativar** e marque a restauração de acesso se também quiser habilitar a conta vinculada. Consultas canceladas continuam no histórico.
+
+9. Como **Veterinário**, abra uma consulta ativa do dia na sua **Agenda**, selecione **Ficha de atendimento** e **Iniciar atendimento**. Preencha queixa, diagnóstico e os demais dados clínicos disponíveis. Use **Salvar rascunho** para continuar depois.
+10. Adicione procedimentos e, se houver prescrição, preencha medicamento, dosagem, frequência e duração. Clique em **Salvar e finalizar**. Confira a consulta concluída na agenda e baixe o PDF na ficha.
+11. Abra **Prontuário** pelo cartão do animal ou pela consulta. Expanda o **Histórico**, consulte **Prescrições** e registre uma aplicação em **Vacinas**, com lote, data e eventual previsão da próxima dose. Como **Administrador**, consulte o mesmo registro em modo leitura.
 
 ### Outros comandos
 
@@ -72,9 +80,9 @@ Monolito modular em camadas ([ADR-005](docs/adrs/ADR-005-monolito-modular.md)), 
 | Camada (Etapa 1) | Onde está | Conteúdo |
 | --- | --- | --- |
 | Apresentação (`ui`) | `src/app`, `src/ui`, `src/server/http` | Páginas, componentes React e rotas HTTP (`/api/*`), que só chamam serviços de Aplicação |
-| Aplicação (`app`) | `src/server/app` | `auth` (`AuthService`, `UsuarioService`, `RBACManager`, `TokenSessionService`), `cadastros` (`TutorService`, `AnimalService`, `ProfissionalService`) e `agendamento` (`AgendamentoService`, `SlotConflictManager`, `AgendaQueryEngine`) |
+| Aplicação (`app`) | `src/server/app` | `auth` (`AuthService`, `UsuarioService`, `RBACManager`, `TokenSessionService`), `cadastros` (`TutorService`, `AnimalService`, `ProfissionalService`), `agendamento` (`AgendamentoService`, `SlotConflictManager`, `AgendaQueryEngine`) e `prontuario` (`ClinicalRecordService`, `VaccineManager`, `PrescriptionEngine`) |
 | Domínio (`domain`) | `src/server/domain` | Entidades, erros de negócio e interfaces de repositório |
-| Infraestrutura (`infra`) | `src/server/infra` | Repositórios SQLite, hash de senha (scrypt), tokens JWT e relógio |
+| Infraestrutura (`infra`) | `src/server/infra` | Repositórios SQLite, hash de senha (scrypt), tokens JWT, relógio e geração de documentos PDF (PDFKit) |
 
 As dependências seguem Apresentação → Aplicação → Domínio; a Infraestrutura implementa as interfaces do Domínio e é ligada aos serviços em um único ponto, `src/server/app/container.ts`.
 
@@ -102,10 +110,16 @@ Todas as rotas, exceto o login, exigem sessão válida.
 | `DELETE /api/consultas?id=` | REQ 08 | Cancelar consulta futura sem remover o histórico |
 | `GET /api/agenda?de=&ate=&profissional=` | REQ 09 | Consultas do período |
 | `GET /api/inicio` | REQ 09 | Resumo do dia da recepção |
+| `GET` · `POST` · `PUT /api/atendimentos/:id` | REQ 10 | Ler, abrir e atualizar a ficha da consulta. PUT recebe a versão lida e o indicador de finalização |
+| `GET /api/prontuarios/:id` | REQ 11 | Histórico do animal, vacinações e prescrições |
+| `POST /api/prontuarios/:id/vacinas` | REQ 12 | Registrar vacina, lote, data da aplicação e previsão opcional |
+| `GET /api/atendimentos/:id/prescricao` | REQ 13 | Baixar o PDF de uma prescrição finalizada |
+
+Os procedimentos do atendimento finalizado ficam identificados pelo ID da consulta. Cada item contém `descricao` e `valorCentavos` (nulo quando desconhecido). O incremento financeiro poderá consumir esse registro para preparar a cobrança.
 
 ## Documentação
 
 - [Requisitos gerais e rastreabilidade da Etapa Final](docs/requisitos.md)
 - [Registro histórico dos requisitos da Sprint da Etapa 2](docs/requisitos-sprint.md)
-- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012)
+- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–013)
 - [Protótipo de interface](docs/prototipo/index.html) — abra o arquivo no navegador; as telas do sistema reproduzem o protótipo em desktop e em celular

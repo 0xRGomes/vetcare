@@ -143,6 +143,10 @@ export function Agenda() {
       <Link className={celular ? "btn2" : "d-btn2"} href={`/tutores?tutor=${detalhe.tutor.id}`}>
         Ver ficha do tutor
       </Link>
+      {permissoes.lerClinica && <>
+        <Link className={celular ? "btn2" : "d-btn2"} href={`/prontuarios/${detalhe.animalId}`}>Prontuário do animal</Link>
+        {detalhe.status !== "Cancelada" && <Link className={celular ? "btn2" : "d-btn2"} href={`/atendimentos/${detalhe.id}`}>Ficha de atendimento</Link>}
+      </>}
       {permissoes.agendar &&
         (detalhe.status === "Agendada" || detalhe.status === "Confirmada") &&
         futuro(detalhe.data, detalhe.hora) && (
