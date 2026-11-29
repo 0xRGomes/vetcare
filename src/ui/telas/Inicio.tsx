@@ -2,6 +2,8 @@
 
 // Painel do dia da recepção: resumo das consultas (REQ 09) e atalhos para os cadastros.
 
+import { useState } from "react";
+import { api, mensagemDe } from "../api";
 import Link from "next/link";
 import { dataCurta, dataMedia, dataPorExtenso, diaCurto, nomeDoDia } from "@/lib/datas";
 import { TopoCelular, useCasca } from "../Casca";
@@ -9,18 +11,37 @@ import { corDoStatus, iniciais } from "../status";
 import type { Consulta, ResumoDoDia } from "../tipos";
 import { useDados } from "../useDados";
 
-function saudacao(): string {
-  const h = new Date().getHours();
-  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-}
+import { SaudacaoInicio } from "../SaudacaoInicio";
 
 const especieERaca = (c: Consulta) => [c.animal.especie, c.animal.raca].filter(Boolean).join(" · ");
 const quando = (c: Consulta, hoje: string) => (c.data === hoje ? "" : `${diaCurto(c.data)} ${dataCurta(c.data)} · `);
 
 export function Inicio() {
   const { sessao, celular } = useCasca();
-  const { dados: r, erro } = useDados<ResumoDoDia>("/api/inicio", 60_000);
-  const primeiroNome = sessao.nome.replace(/^(Dra?\.)\s*/, "").split(" ")[0];
+  const { dados: r, erro: erroResumo, recarregar } = useDados<ResumoDoDia>("/api/inicio", 60_000);
+  const [enviando, setEnviando] = useState<number | null>(null);
+  const [erroChegada, setErroChegada] = useState("");
+  const erro = erroChegada || erroResumo;
+  async function registrarChegada(id: number) {
+    setEnviando(id);
+    setErroChegada("");
+    try {
+      await api(`/api/consultas/${id}/check-in`, { metodo: "POST" });
+    } catch (e) {
+      setErroChegada(mensagemDe(e));
+    } finally {
+      await recarregar();
+      setEnviando(null);
+    }
+  }
+
+  function botaoCheckIn(c: Consulta) {
+    if (c.data !== r?.hoje || (c.status !== "Agendada" && c.status !== "Confirmada")) return null;
+    return <button type="button" className={celular ? "btn2 sm" : "d-btn2"} disabled={enviando !== null}
+      style={celular ? { marginLeft: 56, width: "calc(100% - 56px)" } : { height: 40, padding: "0 14px", borderRadius: 8 }}
+      onClick={() => void registrarChegada(c.id)}>{enviando === c.id ? "Registrando…" : "Fazer check-in"}</button>;
+  }
+
 
   if (celular) {
     return (
@@ -36,9 +57,7 @@ export function Inicio() {
         <main className="page">
           <div>
             <div className="eyebrow">{r ? dataMedia(r.hoje).replace(",", " ·") : " "}</div>
-            <h2 className="h1" style={{ marginTop: 4 }}>
-              {saudacao()}, {primeiroNome}
-            </h2>
+            <SaudacaoInicio nome={sessao.nome} hora={r?.horaAtual} celular={celular} />
           </div>
           <div className="chips" aria-label="Ações rápidas">
             <Link className="chip on" href="/agenda/novo">
@@ -108,6 +127,7 @@ export function Inicio() {
                         <span className="pill" style={corDoStatus(c.status)}>
                           {c.status}
                         </span>
+                        {botaoCheckIn(c)}
                       </li>
                     ))}
                   </ul>
@@ -141,9 +161,7 @@ export function Inicio() {
       <header className="d-head">
         <div>
           <div className="eyebrow">{r ? dataPorExtenso(r.hoje).replace(",", " ·") : " "}</div>
-          <h1>
-            {saudacao()}, {primeiroNome}
-          </h1>
+          <SaudacaoInicio nome={sessao.nome} hora={r?.horaAtual} celular={celular} />
           <p className="sub">Resumo do dia da recepção e próximas chegadas.</p>
         </div>
         <div className="d-actions">
@@ -213,6 +231,7 @@ export function Inicio() {
                       <span className="pill" style={corDoStatus(c.status)}>
                         {c.status}
                       </span>
+                      {botaoCheckIn(c)}
                     </li>
                   ))}
                 </ul>

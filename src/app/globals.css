@@ -534,3 +534,12 @@ body{-webkit-text-size-adjust:100%}
 .clin-carteira th { background: #f4f6fb; color: #5b6782; }
 .m .clin-indicadores > :last-child { grid-column: 1 / -1; }
 .m .clinica summary strong,.m .clinica summary span { display: block; margin: 4px 0 0; }
+
+.d .vet-home { display: grid; gap: 24px; }
+.vet-home li { flex-wrap: wrap; }
+.vet-home li[data-prioritaria="true"] { border-inline-start: 4px solid #5271ff; padding-inline-start: 12px; }
+.vet-home-paciente { flex: 1 1 160px; overflow-wrap: anywhere; }
+.vet-home-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.m .vet-home-acoes { width: 100%; }
+.m .vet-home-acoes > * { flex: 1; }
+.m .vet-home header > a { margin-top: 12px; }

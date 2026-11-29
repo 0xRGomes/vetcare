@@ -55,7 +55,7 @@ const TUTORES: { nome: string; cpf: string; tel: string; email: string; end: str
 const DIA_INICIAL: [string, number, string, string][] = [
   ["08:00", 0, "Max", "Confirmada"], ["08:00", 1, "Fred", "Confirmada"],
   ["08:30", 1, "Kiara", "Confirmada"],
-  ["09:00", 0, "Thor", "Em atendimento"], ["09:30", 1, "Mel", "Aguardando"],
+  ["09:00", 0, "Thor", "Agendada"], ["09:30", 1, "Mel", "Confirmada"],
   ["10:00", 0, "Pipoca", "Confirmada"], ["10:30", 1, "Luna", "Agendada"],
   ["11:00", 2, "Bob", "Agendada"], ["11:30", 0, "Nina", "Confirmada"],
   ["12:00", 2, "Zeca", "Agendada"], ["12:00", 1, "Amora", "Confirmada"],
@@ -67,7 +67,7 @@ export function bancoVazio(db: DatabaseSync): boolean {
   return (db.prepare("SELECT count(*) AS n FROM usuarios").get() as { n: number }).n === 0;
 }
 
-export function carregarDadosIniciais(db: DatabaseSync, hoje: string, horaAtual: string): void {
+export function carregarDadosIniciais(db: DatabaseSync, hoje: string): void {
   emTransacao(db, () => {
     const insProf = db.prepare("INSERT INTO profissionais (nome, crmv, especialidade, dias, hora_inicio, hora_fim) VALUES (?, ?, ?, ?, ?, ?)");
     const profs = PROFISSIONAIS.map((p) => ({ ...p, id: Number(insProf.run(p.nome, p.crmv, p.especialidade, p.dias.join(","), p.inicio, p.fim).lastInsertRowid) }));
@@ -103,9 +103,8 @@ export function carregarDadosIniciais(db: DatabaseSync, hoje: string, horaAtual:
     for (const [hora, iProf, nome, status] of DIA_INICIAL) {
       const prof = profs[iProf];
       if (!atende(prof, dia, hora)) continue;
-      const passou = dia === hoje && minutos(hora) + 60 <= minutos(horaAtual);
       const animal = animais.find((a) => a.nome === nome)!;
-      insConsulta.run(animal.id, prof.id, dia, hora, "Consulta de rotina", passou ? "Concluída" : status, recepcionista, hoje);
+      insConsulta.run(animal.id, prof.id, dia, hora, "Consulta de rotina", status, recepcionista, hoje);
     }
 
     // Cinco dias úteis seguintes, com menos consultas.

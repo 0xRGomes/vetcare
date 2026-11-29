@@ -18,6 +18,7 @@ export interface Agenda {
 }
 
 export interface ResumoDoDia {
+  horaAtual: string;
   hoje: string;
   consultasHoje: number;
   profissionaisEmEscala: number;
@@ -92,21 +93,35 @@ export class AgendaQueryEngine {
     };
   }
 
+  resumoDoVeterinario(sessao: Sessao) {
+    const profissionalId = this.rbac.restricaoDeAgenda(sessao);
+    if (!profissionalId) throw new ErroAcessoNegado();
+    const { data: hoje, hora: horaAtual } = this.relogio.agora();
+    const consultas = this.consultas.listar({ de: hoje, ate: hoje, profissionalId });
+    const contar = (status: ConsultaDetalhada["status"]) => consultas.filter(c => c.status === status).length;
+    return {
+      hoje, horaAtual, consultas,
+      total: consultas.length - contar("Cancelada"),
+      aguardando: contar("Aguardando"),
+      emAtendimento: contar("Em atendimento"),
+      concluidos: contar("Concluída"),
+    };
+  }
+
   /** Painel da tela Início (recepção e administração). */
   resumoDoDia(sessao: Sessao): ResumoDoDia {
     this.rbac.exigir(sessao, "agenda", "ler");
     if (this.rbac.restricaoDeAgenda(sessao)) throw new ErroAcessoNegado();
 
-    const { data: hoje, hora } = this.relogio.agora();
+    const { data: hoje, hora: horaAtual } = this.relogio.agora();
     const fim = somarDias(hoje, 7);
     const periodo = this.consultas.listar({ de: hoje, ate: fim }).filter((c) => c.status !== "Cancelada");
     const doDia = periodo.filter((c) => c.data === hoje);
     const emEscala = this.profissionais.listar().filter((p) => p.dias.includes(diaDaSemana(hoje)));
 
-    // Próximas chegadas: quem já está na clínica e as consultas que ainda vão acontecer.
-    const pendentes = periodo.filter(
-      (c) => c.status !== "Concluída" && (c.data > hoje || c.hora >= hora || c.status === "Em atendimento" || c.status === "Aguardando"),
-    );
+    // Toda chegada de hoje deve estar acessível, inclusive após o horário marcado.
+    const pendentesHoje = doDia.filter(c => c.status !== "Concluída");
+    const futuras = periodo.filter(c => c.data > hoje && c.status !== "Concluída");
     const proximosDias: ResumoDoDia["proximosDias"] = [];
     for (let dia = somarDias(hoje, 1); proximosDias.length < 3 && dia <= fim; dia = somarDias(dia, 1)) {
       if (diaDaSemana(dia) !== 0) proximosDias.push({ data: dia, total: periodo.filter((c) => c.data === dia).length });
@@ -114,12 +129,13 @@ export class AgendaQueryEngine {
 
     return {
       hoje,
+      horaAtual,
       consultasHoje: doDia.length,
       profissionaisEmEscala: emEscala.length,
       naSalaDeEspera: doDia.filter((c) => c.status === "Aguardando").length,
       tutores: this.tutores.total(),
       animais: this.animais.total(),
-      proximas: pendentes.slice(0, 6),
+      proximas: [...pendentesHoje, ...futuras.slice(0, Math.max(0, 6 - pendentesHoje.length))],
       escala: emEscala.map((p) => ({
         id: p.id,
         nome: p.nome,

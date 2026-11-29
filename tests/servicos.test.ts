@@ -35,7 +35,7 @@ const status = (fn: () => unknown) => {
 
 beforeEach(async () => {
   db = abrirBanco(":memory:");
-  carregarDadosIniciais(db, "2026-11-10", "07:00");
+  carregarDadosIniciais(db, "2026-11-10");
   s = montarServicos(db, relogio);
   recepcao = await entrar("marina.lopes@clinica.com.br");
   veterinario = await entrar("paulo.reis@clinica.com.br");
@@ -446,14 +446,54 @@ describe("REQ 09 — Consultar agenda", () => {
   it("resumo do dia traz totais e próximas consultas", () => {
     const resumo = s.agenda.resumoDoDia(recepcao);
     assert.equal(resumo.consultasHoje, 11);
-    assert.equal(resumo.naSalaDeEspera, 1);
-    assert.equal(resumo.proximas.length, 6);
+    assert.equal(resumo.naSalaDeEspera, 0);
+    assert.equal(resumo.proximas.length, resumo.consultasHoje);
     assert.equal(resumo.proximosDias.length, 3);
   });
 });
 
+describe("Check-in e carga de demonstração", () => {
+  it("recepção e administração registram a chegada uma vez e o atendimento retira o paciente da espera", () => {
+    const hoje = relogio.agora().data;
+    const fila = s.agenda.resumoDoDia(recepcao).proximas;
+    for (const [perfil, situacao] of [[recepcao, "Agendada"], [admin, "Confirmada"]] as const) {
+      const consulta = fila.find(c => c.profissionalId === veterinario.profissionalId && c.status === situacao)!;
+      assert.equal(s.agendamento.fazerCheckIn(perfil, consulta.id).status, "Aguardando");
+      assert.equal(status(() => s.agendamento.fazerCheckIn(perfil, consulta.id)), 409);
+      assert.equal(s.agenda.resumoDoDia(admin).naSalaDeEspera, 1);
+      assert.equal(s.agenda.consultar(veterinario, hoje, hoje).consultas.find(c => c.id === consulta.id)?.status, "Aguardando");
+      s.clinica.iniciar(veterinario, consulta.id);
+      assert.equal(s.agenda.resumoDoDia(admin).naSalaDeEspera, 0);
+    }
+  });
+
+  it("recusa o perfil veterinário, outras datas e estados incompatíveis", () => {
+    const {id} = s.agenda.resumoDoDia(admin).proximas[0];
+    assert.equal(status(() => s.agendamento.fazerCheckIn(veterinario,id)), 403);
+    for (const data of ["2026-11-09","2026-11-11"]) {
+      db.prepare("UPDATE consultas SET data=?, hora='05:30' WHERE id=?").run(data,id);
+      assert.equal(status(() => s.agendamento.fazerCheckIn(admin,id)),409);
+    }
+    for (const situacao of ["Em atendimento","Cancelada","Concluída"]) {
+      db.prepare("UPDATE consultas SET data=?, status=? WHERE id=?").run(relogio.agora().data,situacao,id);
+      assert.equal(status(() => s.agendamento.fazerCheckIn(recepcao,id)),409);
+    }
+  });
+
+  it("a carga de domingo agenda dias futuros sem simular chegada ou conclusão", () => {
+    const domingo = abrirBanco(":memory:");
+    try {
+      carregarDadosIniciais(domingo, "2026-11-29");
+      const consultas = domingo.prepare("SELECT data,status FROM consultas").all();
+      assert.ok(consultas.length > 0 && consultas.every(c => String(c.data) > "2026-11-29" && ["Agendada","Confirmada"].includes(String(c.status))));
+    } finally {
+      domingo.close();
+    }
+  });
+});
+
 describe("Módulo clínico — REQs 10–13", () => {
-  // Thor já está em atendimento na agenda de demonstração, sem ficha prévia.
+  // Consulta agendada de Thor no banco de demonstração.
   function consultaDeThor() {
     return Number(
       db.prepare("SELECT id FROM consultas WHERE animal_id=1 AND data=? AND hora='09:00'").get(relogio.agora().data)!.id,
@@ -656,5 +696,36 @@ describe("Módulo clínico — REQs 10–13", () => {
       status(() => s.prescricoes.prescricao(recepcao, id)),
       403,
     );
+  });
+});
+
+describe("Início do veterinário", () => {
+  it("restringe o resumo ao profissional da sessão e ao dia da clínica", () => {
+    assert.equal(s.rbac.permissoes(veterinario).inicio, true);
+    for (const sessao of [admin, recepcao, {...veterinario, profissionalId: null}]) {
+      assert.equal(status(() => s.agenda.resumoDoVeterinario(sessao)), 403);
+    }
+    const resumo = s.agenda.resumoDoVeterinario(veterinario);
+    assert.equal(resumo.total, 4);
+    assert.ok(resumo.consultas.every(c => c.data === resumo.hoje && c.profissionalId === veterinario.profissionalId));
+    const semConsultas = montarServicos(db, { agora: () => ({...relogio.agora(), data: "2027-01-01"}) });
+    assert.equal(semConsultas.agenda.resumoDoVeterinario(veterinario).consultas.length, 0);
+  });
+
+  it("reflete check-in, início, conclusão e cancelamento nos indicadores", () => {
+    const ler = () => s.agenda.resumoDoVeterinario(veterinario);
+    const [primeira, segunda] = ler().consultas;
+    s.agendamento.fazerCheckIn(recepcao, primeira.id);
+    assert.equal(ler().aguardando, 1);
+    const ficha = s.clinica.iniciar(veterinario, primeira.id);
+    assert.equal(ler().emAtendimento, 1);
+    assert.equal(ler().aguardando, 0);
+    s.clinica.salvar(veterinario, primeira.id, {...ficha.registro, queixa: "Retorno", diagnostico: "Avaliação", versao: ficha.versao, finalizar: true});
+    s.agendamento.cancelar(admin, segunda.id);
+    const final = ler();
+    assert.equal(final.emAtendimento, 0);
+    assert.equal(final.concluidos, 1);
+    assert.equal(final.total, 3);
+    assert.equal(final.consultas.find(c => c.id === segunda.id)?.status, "Cancelada");
   });
 });

@@ -55,7 +55,7 @@ export class RBACManager {
     return {
       lerClinica: this.pode(sessao.perfil, "clinica", "ler"),
       escreverClinica: this.pode(sessao.perfil, "clinica", "escrever"),
-      inicio: this.nivel(sessao.perfil, "agenda") === "total",
+      inicio: this.pode(sessao.perfil, "agenda", "ler"),
       agendar: this.pode(sessao.perfil, "agenda", "escrever"),
       editarCadastros: this.pode(sessao.perfil, "tutores-e-animais", "escrever"),
       agendaPropria: this.nivel(sessao.perfil, "agenda") === "propria-agenda",

@@ -420,6 +420,13 @@ export class SqliteConsultaRepository implements ConsultaRepository {
     this.db.prepare("UPDATE consultas SET status=? WHERE id=?").run(status, id);
   }
 
+  registrarChegada(id: number, hoje: string) {
+    const resultado = this.db.prepare(
+      "UPDATE consultas SET status='Aguardando' WHERE id=? AND data=? AND status IN ('Agendada','Confirmada')",
+    ).run(id, hoje);
+    return resultado.changes === 1;
+  }
+
   cancelar(id: number) {
     const r = this.db
       .prepare("UPDATE consultas SET status = 'Cancelada' WHERE id = ? AND status IN ('Agendada','Confirmada')")

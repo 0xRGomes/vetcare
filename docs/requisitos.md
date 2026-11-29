@@ -115,7 +115,9 @@ Recepção e administração consultam a agenda da clínica; o veterinário cons
 - Navegação por dia ou semana, atalho "Hoje" e escolha direta de data. A data e a visão ficam no endereço (`/agenda?data=...&visao=...`).
 - Selecionar uma consulta mostra horário, tutor, animal, veterinário, motivo e situação.
 - A grade diária inclui os inícios válidos de cada jornada e mostra consultas já registradas em minutos diferentes. Horários sobrepostos aparecem como ocupados. O histórico de profissionais inativos aparece no período em que há consultas registradas.
-- A visão por profissional oferece as consultas do dia selecionado e todas as futuras. A tela atualiza sozinha a cada 30 segundos. O Início resume as consultas do dia e as próximas chegadas.
+- A visão por profissional oferece as consultas do dia selecionado e todas as futuras. A tela atualiza sozinha a cada 30 segundos. O Início permite à recepção e à administração registrar a chegada de consultas Agendadas ou Confirmadas do dia, inclusive após o horário marcado. O check-in atualiza a agenda para Aguardando e a contagem da sala de espera. O veterinário também pode iniciar a consulta diretamente.
+
+O Início do veterinário adapta os cartões e a lista da Home do protótipo à própria agenda. Após o login, mostra as consultas do dia, pacientes aguardando e atendimentos em andamento ou concluídos. Consultas canceladas aparecem na lista e ficam fora do total. As fichas em andamento e as chegadas têm prioridade visual. O painel permite iniciar ou retomar o atendimento, consultar a ficha concluída e abrir a agenda completa. A rota `GET /api/inicio/veterinario` determina o profissional pela sessão e usa a data da clínica.
 
 ### REQ 10 — Registrar atendimento
 
@@ -166,7 +168,7 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 | REQ 06 | `/veterinarios`, `/veterinarios/novo`, `/veterinarios/:id` | `/api/profissionais` (com `incluirInativos=1` para gestão), `/api/profissionais/:id` (PUT, DELETE, PATCH) | `cadastros`: `ProfissionalService` | "REQ 06 — Manter veterinário" |
 | REQ 07 | `/agenda/novo` | `/api/consultas`, `/api/agenda/horarios` (aceita `animal`), `/api/profissionais` | `agendamento`: `AgendamentoService`, `SlotConflictManager` | "REQ 07 — Agendar consulta" |
 | REQ 08 | `/agenda` | `DELETE /api/consultas?id=` | `agendamento`: `AgendamentoService` | "REQ 08 — Cancelar consulta" |
-| REQ 09 | `/agenda`, `/inicio` | `/api/agenda`, `/api/inicio` | `agendamento`: `AgendaQueryEngine` | "REQ 09 — Consultar agenda" e regressões de grade nos REQs 06 e 07 |
+| REQ 09 | `/agenda`, `/inicio` | `/api/agenda`, `/api/inicio`, `POST /api/consultas/:id/check-in` | `agendamento`: `AgendaQueryEngine` | "REQ 09 — Consultar agenda" e regressões de grade nos REQs 06 e 07 |
 | REQ 10 | `/agenda` → `/atendimentos/:id` | GET, POST e PUT `/api/atendimentos/:id` (ID da consulta) | `ClinicalRecordService.ficha/iniciar/salvar` | Fluxo da ficha, duplicidade, concorrência de versões e permissões |
 | REQ 11 | `/prontuarios/:id` | GET `/api/prontuarios/:id` (ID do animal) | `ClinicalRecordService.prontuario` | Histórico, vínculos, auditoria e RBAC |
 | REQ 12 | Prontuário → Vacinas | POST `/api/prontuarios/:id/vacinas` | `VaccineManager.vacinar` | Aplicação, lote, próxima dose, duplicidade e perfil |

@@ -41,8 +41,7 @@ function banco(): DatabaseSync {
   if (!global.__vetcareDb) {
     const db = abrirBanco();
     if (process.env.VETCARE_SEED !== "0" && bancoVazio(db)) {
-      const { data, hora } = relogioDoSistema.agora();
-      carregarDadosIniciais(db, data, hora);
+      carregarDadosIniciais(db, relogioDoSistema.agora().data);
     }
     global.__vetcareDb = db;
   }

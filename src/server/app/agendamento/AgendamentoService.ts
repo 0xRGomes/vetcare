@@ -54,6 +54,18 @@ export class AgendamentoService {
     });
   }
 
+  fazerCheckIn(sessao: Sessao, id: number): ConsultaDetalhada {
+    this.rbac.exigir(sessao, "agenda", "escrever");
+    if (!Number.isSafeInteger(id) || id < 1) throw new ErroDeValidacao("Consulta inválida.", "id");
+    return this.transacao.executar(() => {
+      if (!this.consultas.buscarPorId(id)) throw new ErroNaoEncontrado("Consulta não encontrada.");
+      if (!this.consultas.registrarChegada(id, this.relogio.agora().data)) {
+        throw new ErroDeConflito("O check-in exige uma consulta agendada ou confirmada para hoje.");
+      }
+      return this.consultas.buscarPorId(id)!;
+    });
+  }
+
   cancelar(sessao: Sessao, id: number): ConsultaDetalhada {
     this.rbac.exigir(sessao, "agenda", "escrever");
     if (!Number.isInteger(id) || id < 1) throw new ErroDeValidacao("Consulta inválida.", "id");

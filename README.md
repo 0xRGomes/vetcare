@@ -35,6 +35,8 @@ npm run dev
 
 Abra <http://localhost:3000>. Na primeira execução o sistema cria o banco em `data/vetcare.db` e carrega os dados de demonstração (usuários, veterinários, tutores, animais e consultas a partir do dia atual).
 
+Em um banco novo, as consultas de demonstração começam como **Agendada** ou **Confirmada**. O check-in e o atendimento permitem demonstrar as demais transições. Bancos existentes mantêm seus registros.
+
 ### Contas iniciais
 
 O acesso é sempre por e-mail e senha. O banco começa com três contas, uma de cada perfil; a senha inicial das três é `vetcare123`.
@@ -58,9 +60,11 @@ Os demais usuários são criados pelo administrador em **Usuários e perfis**. C
 7. Como **Administrador**, abra **Veterinários**, cadastre um profissional com CRMV, especialidade, jornada e e-mail próprios e anote a senha provisória. Entre com a nova conta, defina a senha e confira a agenda restrita. Para editar ou remover o cadastro, volte ao perfil **Administrador**. A remoção exige resolver consultas futuras e atendimentos em andamento.
 8. Na lista **Veterinários**, localize o cadastro **Inativo**, escolha **Reativar** e marque a restauração de acesso se também quiser habilitar a conta vinculada. Consultas canceladas continuam no histórico.
 
-9. Como **Veterinário**, abra uma consulta ativa do dia na sua **Agenda**, selecione **Ficha de atendimento** e **Iniciar atendimento**. Preencha queixa, diagnóstico e os demais dados clínicos disponíveis. Use **Salvar rascunho** para continuar depois.
+9. Em **Início**, como recepcionista ou administrador, use **Fazer check-in** em uma consulta agendada ou confirmada do dia. Confira **Aguardando** na agenda e o indicador **Na sala de espera**. O check-in é opcional. Como **Veterinário**, abra uma consulta ativa do dia na sua **Agenda**, selecione **Ficha de atendimento** e **Iniciar atendimento**. Preencha queixa, diagnóstico e os demais dados clínicos disponíveis. Use **Salvar rascunho** para continuar depois.
 10. Adicione procedimentos e, se houver prescrição, preencha medicamento, dosagem, frequência e duração. Clique em **Salvar e finalizar**. Confira a consulta concluída na agenda e baixe o PDF na ficha.
 11. Abra **Prontuário** pelo cartão do animal ou pela consulta. Expanda o **Histórico**, consulte **Prescrições** e registre uma aplicação em **Vacinas**, com lote, data e eventual previsão da próxima dose. Como **Administrador**, consulte o mesmo registro em modo leitura.
+
+O Início do veterinário adapta os cartões e a lista da Home do protótipo à própria agenda. Após o login, mostra as consultas do dia, pacientes aguardando e atendimentos em andamento ou concluídos. Consultas canceladas aparecem na lista e ficam fora do total. As fichas em andamento e as chegadas têm prioridade visual. O painel permite iniciar ou retomar o atendimento, consultar a ficha concluída e abrir a agenda completa.
 
 ### Outros comandos
 
@@ -109,6 +113,8 @@ Todas as rotas, exceto o login, exigem sessão válida.
 | `POST /api/consultas` | REQ 07 | Agendar consulta (409 em caso de conflito) |
 | `DELETE /api/consultas?id=` | REQ 08 | Cancelar consulta futura sem remover o histórico |
 | `GET /api/agenda?de=&ate=&profissional=` | REQ 09 | Consultas do período |
+| `POST /api/consultas/:id/check-in` | REQ 09 | Registrar a chegada de uma consulta do dia |
+| `GET /api/inicio/veterinario` | REQs 09–10 | Indicadores e consultas de hoje do profissional autenticado |
 | `GET /api/inicio` | REQ 09 | Resumo do dia da recepção |
 | `GET` · `POST` · `PUT /api/atendimentos/:id` | REQ 10 | Ler, abrir e atualizar a ficha da consulta. PUT recebe a versão lida e o indicador de finalização |
 | `GET /api/prontuarios/:id` | REQ 11 | Histórico do animal, vacinações e prescrições |
