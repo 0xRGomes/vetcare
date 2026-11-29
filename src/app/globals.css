@@ -399,3 +399,89 @@ body{-webkit-text-size-adjust:100%}
 .nf h1{margin:0;font-size:32px;font-weight:800;color:#0B3A8F}
 .nf p{margin:0 0 12px;color:#5B6782}
 .nf a{height:48px;padding:0 24px;display:flex;align-items:center;border-radius:10px;background:#004AAD;color:#fff;font-weight:700;text-decoration:none}
+
+/* Veterinários */
+.vet-equipe { display: grid; gap: 16px; min-width: 0; }
+.d .vet-equipe {
+  flex: 999 1 min(50%, 520px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+.d .vet-painel {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.d .vet-painel[data-edicao="true"],
+.vet-cartao[data-selecionado="true"] { border-color: #3651D9; box-shadow: inset 0 0 0 1px #3651D9; }
+.vet-cartao { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.d .vet-cartao { padding: 20px; }
+.m .vet-cartao { gap: 10px; }
+.vet-identificacao { display: flex; align-items: center; gap: 12px; }
+.vet-identificacao > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vet-identificacao h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.m .vet-identificacao h2 { font-size: 17px; }
+.vet-avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #0B3A8F;
+  color: #fff;
+  font-weight: 800;
+}
+.m .vet-avatar { width: 44px; height: 44px; flex-basis: 44px; }
+[data-ativo="false"] .vet-avatar { background: #F1F3F7; color: #3D4A63; }
+.vet-cartao .vet-especialidade {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #E6EBFF;
+  color: #2B3FB3;
+}
+.m .vet-cartao .vet-especialidade { align-self: center; max-width: 38%; }
+.d .vet-cartao .mono { font-size: 13px; }
+.vet-jornada { font-size: 14px; color: #3D4A63; }
+.vet-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #DCE3EF;
+}
+.vet-status { color: #2F5D1E; font-size: 14px; font-weight: 700; }
+[data-ativo="false"] .vet-status { color: #5B6782; }
+.d .vet-rodape .d-btn2 { height: 40px; padding: 0 14px; border-radius: 8px; font-size: 14px; }
+.m .vet-rodape .btn2 { width: auto; flex: 1; }
+.m .vet-novo { color: #fff; text-decoration: none; }
+.vet-form,.vet-remocao { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.m .vet-form { gap: 16px; }
+.d .vet-form .grid2 { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.d .vet-form .vet-dados-profissionais { display: flex; flex-wrap: wrap; }
+.d .vet-dados-profissionais > .field:first-child { flex: 1 1 120px; }
+.d .vet-dados-profissionais > .field:last-child { flex: 1 1 140px; }
+.vet-check,.vet-confirmacao { display: flex; align-items: center; gap: 8px; }
+.vet-confirmacao > button { flex: 1; }
+.vet-remocao { gap: 10px; padding-top: 14px; border-top: 1px solid #DCE3EF; }
+.vet-dias { display: flex; flex-wrap: wrap; gap: 6px; }
+.vet-dias button {
+  width: 48px;
+  height: 44px;
+  border: 1px solid #C9D3E6;
+  border-radius: 10px;
+  background: #fff;
+  color: #0B3A8F;
+  cursor: pointer;
+  font: 700 14px 'Barlow', sans-serif;
+}
+.vet-dias button[aria-pressed="true"] { border-color: #0B3A8F; background: #0B3A8F; color: #fff; }
+.m .vet-dias { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.m .vet-dias button { width: 100%; height: 48px; border-radius: 12px; padding: 0; }
+.d .vet-salvar .d-btn { flex: 1 1 140px; height: 48px; }
+.d .vet-salvar .d-btn2 { flex: 1 1 100px; height: 48px; }

@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, mensagemDe } from "../api";
 import { TopoCelular, useCasca } from "../Casca";
 import { CAMINHOS, Traco } from "../icones";
@@ -13,6 +13,8 @@ import type { Profissional } from "../tipos";
 import { useDados } from "../useDados";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0];
+const descreverHorario = (hora: string) => hora.replace(/:00$/, "h");
 const HORARIO_INICIAL = { horaInicio: "08:00", horaFim: "17:00" };
 
 interface Aviso {
@@ -73,6 +75,7 @@ function FormularioVeterinario({
       }
     } catch (falha) {
       setErro(mensagemDe(falha));
+    } finally {
       setSalvando(false);
     }
   }
@@ -86,6 +89,7 @@ function FormularioVeterinario({
       await aoConcluir({ destino: "/veterinarios", texto: "Veterinário removido da agenda; o histórico foi preservado." });
     } catch (falha) {
       setErro(mensagemDe(falha));
+    } finally {
       setSalvando(false);
     }
   }
@@ -103,6 +107,7 @@ function FormularioVeterinario({
       });
     } catch (falha) {
       setErro(mensagemDe(falha));
+    } finally {
       setSalvando(false);
     }
   }
@@ -110,17 +115,16 @@ function FormularioVeterinario({
   const botoesDeDias = (
     <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
       <legend className="lbl" style={{ marginBottom: 8 }}>Dias de atendimento</legend>
-      <div className={celular ? "wrapchips" : "d-actions"}>
-        {DIAS.map((dia, indice) => (
+      <div className="vet-dias">
+        {ORDEM_DIAS.map((indice) => (
           <button
-            key={dia}
+            key={indice}
             type="button"
-            className={celular ? "chip" : "d-chip"}
+            disabled={salvando}
             aria-pressed={dias.includes(indice)}
-            style={dias.includes(indice) ? { background: "#0B3A8F", color: "#FFFFFF", borderColor: "#0B3A8F" } : undefined}
             onClick={() => setDias((anteriores) => anteriores.includes(indice) ? anteriores.filter((d) => d !== indice) : [...anteriores, indice].sort((a, b) => a - b))}
           >
-            {dia}
+            {DIAS[indice]}
           </button>
         ))}
       </div>
@@ -131,22 +135,22 @@ function FormularioVeterinario({
     <>
       <div className="field">
         <label className="lbl" htmlFor="veterinario-nome">Nome completo</label>
-        <input className="inp" id="veterinario-nome" autoComplete="name" value={nome} onChange={(event) => setNome(event.target.value)} disabled={!podeGerenciar || salvando} />
+        <input className="inp" id="veterinario-nome" placeholder="Nome e sobrenome" autoComplete="name" value={nome} onChange={(event) => setNome(event.target.value)} disabled={!podeGerenciar || salvando} />
       </div>
-      <div className="grid2">
+      <div className="grid2 vet-dados-profissionais">
         <div className="field">
           <label className="lbl" htmlFor="veterinario-crmv">CRMV</label>
-          <input className="inp" id="veterinario-crmv" autoComplete="off" value={crmv} onChange={(event) => setCrmv(event.target.value)} disabled={!podeGerenciar || salvando} />
+          <input className="inp" id="veterinario-crmv" placeholder="00000" autoComplete="off" value={crmv} onChange={(event) => setCrmv(event.target.value)} disabled={!podeGerenciar || salvando} />
         </div>
         <div className="field">
           <label className="lbl" htmlFor="veterinario-especialidade">Especialidade</label>
-          <input className="inp" id="veterinario-especialidade" autoComplete="off" value={especialidade} onChange={(event) => setEspecialidade(event.target.value)} disabled={!podeGerenciar || salvando} />
+          <input className="inp" id="veterinario-especialidade" placeholder="Ex.: Clínica geral" autoComplete="off" value={especialidade} onChange={(event) => setEspecialidade(event.target.value)} disabled={!podeGerenciar || salvando} />
         </div>
       </div>
       {novo && (
         <div className="field">
           <label className="lbl" htmlFor="veterinario-email">E-mail de acesso</label>
-          <input className="inp" id="veterinario-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={!podeGerenciar || salvando} />
+          <input className="inp" id="veterinario-email" placeholder="nome@clinica.com.br" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={!podeGerenciar || salvando} />
           <span className="small muted">Será criada uma conta com perfil Veterinário e senha provisória.</span>
         </div>
       )}
@@ -163,19 +167,19 @@ function FormularioVeterinario({
       </div>
       {erro && <span role="alert" className="alert">{erro}</span>}
       {podeGerenciar && !celular && (
-        <div className={celular ? "stack" : "d-actions"}>
-          <button type="submit" className={celular ? "btn" : "d-btn"} disabled={salvando}>
+        <div className="d-actions vet-salvar">
+          <button type="submit" className="d-btn" disabled={salvando}>
             {salvando ? "Salvando…" : novo ? "Cadastrar veterinário" : "Salvar alterações"}
           </button>
-          {novo && (
-            <Link className={celular ? "btn2" : "d-btn2"} href="/veterinarios">
+          {!novo && (
+            <Link className="d-btn2" href="/veterinarios">
               Cancelar
             </Link>
           )}
         </div>
       )}
       {!novo && podeGerenciar && (
-        <div className="stack" style={{ paddingTop: 16, borderTop: "1px solid #DCE3EF" }}>
+        <div className="vet-remocao">
           {!confirmandoRemocao ? (
             <button type="button" className={celular ? "btnd" : "d-btnd"} disabled={salvando} onClick={() => setConfirmandoRemocao(true)}>
               Remover da agenda
@@ -184,7 +188,7 @@ function FormularioVeterinario({
             <div className="danger">
               <strong>Remover {profissional.nome} da agenda?</strong>
               <span className="small">O acesso do veterinário será desativado. O histórico será mantido. Aguarde o fim dos atendimentos em andamento e cancele as consultas futuras antes de remover.</span>
-              <div className="row">
+              <div className="vet-confirmacao">
                 <button type="button" className={celular ? "btn2" : "d-btn2"} disabled={salvando} onClick={() => setConfirmandoRemocao(false)}>Manter</button>
                 <button type="button" className={celular ? "btnD" : "d-btnD"} disabled={salvando} onClick={() => void remover()}>
                   {salvando ? "Removendo…" : "Confirmar remoção"}
@@ -199,9 +203,9 @@ function FormularioVeterinario({
 
   if (profissional && !profissional.ativo) {
     return (
-      <form className="stack" onSubmit={reativar}>
+      <form className="vet-form" aria-label="Reativar veterinário" onSubmit={reativar}>
         <p><strong>{profissional.nome}</strong> · CRMV {profissional.crmv} · Inativo</p>
-        <label className="row">
+        <label className="vet-check">
           <input type="checkbox" checked={restaurarAcesso} disabled={salvando} onChange={(evento) => setRestaurarAcesso(evento.target.checked)} />
           Restaurar também o acesso da conta vinculada
         </label>
@@ -216,7 +220,7 @@ function FormularioVeterinario({
   if (celular) {
     return (
       <>
-        <form id="form-veterinario" className="stack" aria-label={novo ? "Novo veterinário" : `Editar ${profissional?.nome ?? "veterinário"}`} noValidate onSubmit={salvar}>
+        <form id="form-veterinario" className="vet-form" aria-label={novo ? "Cadastrar veterinário" : `Editar ${profissional?.nome ?? "veterinário"}`} noValidate onSubmit={salvar}>
           {campos}
         </form>
         {podeGerenciar && <div className="ctabar"><button type="submit" form="form-veterinario" className="btn" disabled={salvando}>{salvando ? "Salvando…" : novo ? "Cadastrar veterinário" : "Salvar alterações"}</button></div>}
@@ -225,7 +229,7 @@ function FormularioVeterinario({
   }
 
   return (
-    <form className="stack" aria-label={novo ? "Novo veterinário" : `Editar ${profissional?.nome ?? "veterinário"}`} noValidate onSubmit={salvar}>
+    <form className="vet-form" aria-label={novo ? "Cadastrar veterinário" : `Editar ${profissional?.nome ?? "veterinário"}`} noValidate onSubmit={salvar}>
       {campos}
     </form>
   );
@@ -237,27 +241,26 @@ export function Veterinarios() {
   const params = useParams<{ rota?: string[] }>();
   const [parte] = params.rota ?? [];
   const novo = parte === "novo";
-  const id = parte && !novo ? Number(parte) : null;
+  const editando = !!parte && !novo;
+  const id = editando ? Number(parte) : null;
   const caminho = "/veterinarios" + (parte ? `/${parte}` : "");
   const podeGerenciar = permissoes.gerenciarVeterinarios;
   const dados = useDados<{ profissionais: Profissional[] }>(podeGerenciar ? "/api/profissionais?incluirInativos=1" : "/api/profissionais");
   const profissional = id && Number.isInteger(id) ? dados.dados?.profissionais.find((p) => p.id === id) ?? null : null;
-  const [aviso, definirAviso] = useState<Aviso | null>(() => {
-    if (avisoLembrado?.destino === caminho) {
-      const lembrado = avisoLembrado;
-      avisoLembrado = null;
-      return lembrado;
-    }
-    avisoLembrado = null;
-    return null;
-  });
+  const [aviso, definirAviso] = useState<Aviso | null>(() => avisoLembrado?.destino === caminho ? avisoLembrado : null);
   const msg = aviso?.destino === caminho ? aviso : null;
+
+  useEffect(() => {
+    if (msg && avisoLembrado === msg) avisoLembrado = null;
+  }, [msg]);
 
   async function concluir(resultado: Aviso) {
     await dados.recarregar();
-    avisoLembrado = resultado;
     definirAviso(resultado);
-    router.push(resultado.destino);
+    if (resultado.destino !== caminho) {
+      avisoLembrado = resultado;
+      router.push(resultado.destino);
+    }
   }
 
   const notificacoes = (
@@ -273,81 +276,78 @@ export function Veterinarios() {
     </>
   );
 
-  if (novo || id) {
-    const titulo = novo ? "Novo veterinário" : profissional?.ativo === false ? "Reativar veterinário" : "Editar veterinário";
-    if (!podeGerenciar) {
-      if (celular) {
+  const titulo = editando ? profissional?.ativo === false ? "Reativar veterinário" : "Editar veterinário" : "Cadastrar veterinário";
+  const voltar = (
+    <Link className="iconbtn" href="/veterinarios" aria-label="Voltar para a lista">
+      <Traco d={CAMINHOS.voltar} size={24} largura={2.2} />
+    </Link>
+  );
+  const acessoNegado = !podeGerenciar && !!parte;
+  const formulario = podeGerenciar && (
+    editando && !profissional
+      ? <p className="muted">{dados.erro || (dados.carregando ? "Carregando veterinário…" : "Veterinário não encontrado.")}</p>
+      : <FormularioVeterinario key={`${caminho}:${profissional?.ativo ?? "novo"}`} profissional={profissional} celular={celular} podeGerenciar={podeGerenciar} aoConcluir={concluir} />
+  );
+
+  const lista = dados.dados?.profissionais ?? [];
+  const equipe = (
+    <section className="vet-equipe" aria-label="Equipe de veterinários">
+      {dados.dados && lista.length === 0 && <p className={celular ? "vazio" : "d-vazio"}>Nenhum veterinário cadastrado.</p>}
+      {lista.map((p) => {
+        const acao = p.ativo ? "Editar" : "Reativar";
+        const dias = ORDEM_DIAS.filter((dia) => p.dias.includes(dia)).map((dia) => DIAS[dia]).join(", ");
+        const horario = `${descreverHorario(p.horaInicio)}–${descreverHorario(p.horaFim)}`;
         return (
-          <>
-            <TopoCelular titulo="Veterinários" esquerda={<Link className="iconbtn" href="/veterinarios" aria-label="Voltar"><Traco d={CAMINHOS.voltar} size={24} largura={2.2} /></Link>} />
-            <main className="page"><div role="alert" className="erro">Somente a administração pode cadastrar ou alterar veterinários.</div></main>
-          </>
+          <article key={p.id} className={`${celular ? "card" : "d-card"} vet-cartao`} data-ativo={p.ativo} data-selecionado={p.id === id}>
+            <div className="vet-identificacao">
+              <span className="vet-avatar" aria-hidden="true">{iniciais(p.nome)}</span>
+              <div>
+                <h2>{p.nome}</h2>
+                <div className="mono small muted">CRMV {p.crmv}</div>
+              </div>
+              {celular && <span className="pill vet-especialidade">{p.especialidade}</span>}
+            </div>
+            {!celular && <span className="pill vet-especialidade">{p.especialidade}</span>}
+            <div className="vet-jornada"><strong>Atende:</strong> {dias}{celular && ` · ${horario}`}</div>
+            {!celular && <div className="vet-jornada"><strong>Horário:</strong> {horario}</div>}
+            <footer className="vet-rodape">
+              <span className="vet-status">{p.ativo ? "Ativo" : "Inativo"}</span>
+              {podeGerenciar && (
+                <Link className={celular ? "btn2 sm" : "d-btn2"} href={`/veterinarios/${p.id}`} aria-label={`${acao} ${p.nome}`} aria-current={p.id === id ? "page" : undefined}>
+                  {acao}
+                </Link>
+              )}
+            </footer>
+          </article>
         );
-      }
-      return <div role="alert" className="danger">Somente a administração pode cadastrar ou alterar veterinários.</div>;
-    }
+      })}
+    </section>
+  );
+  const alerta = (acessoNegado || dados.erro) && (
+    <div role="alert" className={celular ? "erro" : "danger"}>
+      {acessoNegado ? "Somente a administração pode cadastrar ou alterar veterinários." : dados.erro}
+    </div>
+  );
 
-    if (id && (!dados.dados || !profissional)) {
-      if (!dados.dados) return <p className={celular ? "vazio" : "d-vazio"}>Carregando veterinário…</p>;
-      return (
-        <div className={celular ? "page" : "d-card"}>
-          <p className={celular ? "vazio" : "d-vazio"}>Veterinário não encontrado.</p>
-          <Link className={celular ? "btn2" : "d-btn2"} href="/veterinarios">Voltar à lista</Link>
-        </div>
-      );
-    }
-
-    const formulario = <FormularioVeterinario key={caminho} profissional={novo ? null : profissional} celular={celular} podeGerenciar={podeGerenciar} aoConcluir={concluir} />;
-    if (celular) {
+  if (celular) {
+    if (parte) {
       return (
         <>
-          <TopoCelular titulo={titulo} esquerda={<Link className="iconbtn" href="/veterinarios" aria-label="Voltar para a lista"><Traco d={CAMINHOS.voltar} size={24} largura={2.2} /></Link>} />
-          <main className="page withcta">{notificacoes}{formulario}</main>
+          <TopoCelular titulo={podeGerenciar ? titulo : "Veterinários"} esquerda={voltar} />
+          <main className="page withcta">{notificacoes}{alerta}{formulario}</main>
         </>
       );
     }
     return (
       <>
-        <header className="d-head">
-          <div><div className="eyebrow">REQ 06 · Manter veterinário</div><h1>{titulo}</h1></div>
-          <Link className="d-btn2" href="/veterinarios">Voltar à lista</Link>
-        </header>
-        {notificacoes}
-        <section className="d-card" style={{ maxWidth: 720 }}>{formulario}</section>
-      </>
-    );
-  }
-
-  const lista = dados.dados?.profissionais ?? [];
-  const cartoes = lista.map((p) => (
-    <article key={p.id} className={celular ? "card stack" : "d-card stack"} style={{ gap: 12 }}>
-      <div className="row">
-        <span className="av" style={{ background: "#E6EBFF", color: "#2B3FB3" }}>{iniciais(p.nome)}</span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <b>{p.nome}</b>
-          {podeGerenciar && <div className="small muted">{p.ativo ? "Ativo" : "Inativo"}</div>}
-          <div className="mono small muted">CRMV {p.crmv}</div>
-        </div>
-      </div>
-      <span className="pill" style={{ background: "#E6EBFF", color: "#2B3FB3", alignSelf: "flex-start" }}>{p.especialidade}</span>
-      <div className="small"><b>Atende:</b> {p.dias.map((dia) => DIAS[dia]).join(", ")}</div>
-      <div className="small"><b>Horário:</b> {p.horaInicio}–{p.horaFim}</div>
-      {podeGerenciar && <Link className={celular ? "btn2" : "d-btn2"} href={`/veterinarios/${p.id}`}>{p.ativo ? "Editar" : "Reativar"}</Link>}
-    </article>
-  ));
-
-  if (celular) {
-    return (
-      <>
         <TopoCelular titulo="Veterinários" />
         <main className="page">
-          <div><div className="eyebrow">REQ 06 · Manter veterinário</div><p className="sub">Profissionais, especialidades e horários da clínica.</p></div>
+          <div><div className="eyebrow">REQ 06 · Manter veterinário</div><p className="sub">Profissionais, especialidades e horários que alimentam a agenda.</p></div>
           {notificacoes}
-          {dados.erro && <div role="alert" className="erro">{dados.erro}</div>}
-          {dados.dados && lista.length === 0 && <p className="vazio">Nenhum veterinário cadastrado.</p>}
-          <section className="stack" aria-label="Equipe de veterinários">{cartoes}</section>
+          {alerta}
+          {equipe}
         </main>
-        {podeGerenciar && <Link className="fab" href="/veterinarios/novo" style={{ textDecoration: "none", color: "#FFFFFF" }}><Traco d={CAMINHOS.mais} size={22} largura={2.4} />Novo veterinário</Link>}
+        {podeGerenciar && <Link className="fab vet-novo" href="/veterinarios/novo"><Traco d={CAMINHOS.mais} size={22} largura={2.4} />Novo veterinário</Link>}
       </>
     );
   }
@@ -358,10 +358,17 @@ export function Veterinarios() {
         <div><div className="eyebrow">REQ 06 · Manter veterinário</div><h1>Veterinários</h1><p className="sub">Profissionais, especialidades e horários que alimentam a agenda.</p></div>
         {podeGerenciar && <Link className="d-btn" href="/veterinarios/novo">+ Novo veterinário</Link>}
       </header>
-      {notificacoes}
-      {dados.erro && <div role="alert" className="danger">{dados.erro}</div>}
-      {dados.dados && lista.length === 0 && <p className="d-vazio">Nenhum veterinário cadastrado.</p>}
-      <section aria-label="Equipe de veterinários" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))", gap: 16 }}>{cartoes}</section>
+      {alerta}
+      <div className="d-cols">
+        {equipe}
+        {podeGerenciar && (
+          <section className="d-card vet-painel" data-edicao={editando} aria-labelledby="vet-titulo">
+            <h2 className="h2" id="vet-titulo">{titulo}</h2>
+            {notificacoes}
+            {formulario}
+          </section>
+        )}
+      </div>
     </>
   );
 }
