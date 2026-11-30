@@ -32,6 +32,7 @@ export function Traco({ d, size = 20, largura = 1.9, color = "currentColor" }: P
 }
 
 export const CAMINHOS = {
+  financeiro: "M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 10v4M18 10v4",
   inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   agenda: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   novo: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v5M9.5 15.5h5",

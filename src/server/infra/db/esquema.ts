@@ -98,6 +98,20 @@ CREATE TABLE IF NOT EXISTS vacinacoes (
   proxima_dose TEXT,
   UNIQUE(animal_id, nome COLLATE NOCASE, aplicacao, lote COLLATE NOCASE)
 );
+CREATE TABLE IF NOT EXISTS tarifa_consulta (
+  id INTEGER PRIMARY KEY CHECK(id=1), valor INTEGER NOT NULL CHECK(valor >= 0)
+) STRICT;
+CREATE TABLE IF NOT EXISTS cobrancas (
+  consulta_id INTEGER PRIMARY KEY REFERENCES atendimentos(consulta_id),
+  animal TEXT NOT NULL, tutor TEXT NOT NULL, data TEXT NOT NULL,
+  tarifa INTEGER CHECK(tarifa >= 0), itens TEXT NOT NULL CHECK(json_valid(itens))
+) STRICT;
+CREATE TABLE IF NOT EXISTS pagamentos (
+  consulta_id INTEGER PRIMARY KEY REFERENCES cobrancas(consulta_id),
+  valor INTEGER NOT NULL CHECK(valor >= 0), forma TEXT NOT NULL,
+  data TEXT NOT NULL, instante TEXT NOT NULL,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id), responsavel TEXT NOT NULL
+) STRICT;
 CREATE INDEX IF NOT EXISTS ix_consultas_animal_data ON consultas(animal_id, data);
 `;
 

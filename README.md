@@ -3,7 +3,7 @@
 Sistema de gestão para clínica veterinária — **em desenvolvimento para a Etapa Final**.
 Disciplina Engenharia de Software I · Instituto de Computação · UFBA · Profa. Dra. Larissa Barbosa Leôncio Pinheiro.
 
-A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. Com atendimento, prontuário, vacinação e prescrição, o VetCare alcança **12 de 17 requisitos (70,6%)**. O próximo incremento previsto é o financeiro.
+A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com pagamentos e dashboard financeiro, o VetCare alcança **14 de 17 requisitos (82,4%)**.
 
 | Requisito | Funcionalidade | Tela | Situação na contribuição |
 | --- | --- | --- | --- |
@@ -19,6 +19,8 @@ A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etap
 | REQ 11 | Manter prontuário | `/prontuarios/:id` | Implementado |
 | REQ 12 | Registrar vacinação | Prontuário → Vacinas | Implementado |
 | REQ 13 | Emitir prescrição | Atendimento e prontuário → PDF | Implementado |
+| REQ 14 | Registrar pagamento e emitir recibo | /financeiro | Implementado |
+| REQ 15 | Dashboard financeiro | /financeiro (administrador) | Implementado |
 
 Acompanhe os 17 requisitos, os critérios de aceite e a rastreabilidade no [documento geral da Etapa Final](docs/requisitos.md). O [registro da Sprint](docs/requisitos-sprint.md) documenta a entrega histórica da Etapa 2.
 
@@ -63,6 +65,8 @@ Os demais usuários são criados pelo administrador em **Usuários e perfis**. C
 9. Em **Início**, como recepcionista ou administrador, use **Fazer check-in** em uma consulta agendada ou confirmada do dia. Confira **Aguardando** na agenda e o indicador **Na sala de espera**. O check-in é opcional. Como **Veterinário**, abra uma consulta ativa do dia na sua **Agenda**, selecione **Ficha de atendimento** e **Iniciar atendimento**. Preencha queixa, diagnóstico e os demais dados clínicos disponíveis. Use **Salvar rascunho** para continuar depois.
 10. Adicione procedimentos e, se houver prescrição, preencha medicamento, dosagem, frequência e duração. Clique em **Salvar e finalizar**. Confira a consulta concluída na agenda e baixe o PDF na ficha.
 11. Abra **Prontuário** pelo cartão do animal ou pela consulta. Expanda o **Histórico**, consulte **Prescrições** e registre uma aplicação em **Vacinas**, com lote, data e eventual previsão da próxima dose. Como **Administrador**, consulte o mesmo registro em modo leitura.
+12. Como **Administrador**, abra **Financeiro** e configure a tarifa da consulta. Como **Recepcionista**, abra **Pagamentos**, selecione a cobrança do atendimento finalizado e complete os procedimentos sem preço. Confira o total, selecione a forma utilizada e confirme o recebimento externo. Baixe o recibo em PDF e confira o indicador de pendências no Início.
+13. Como **Administrador**, compare Hoje, Semana e Mês no **Financeiro**. O gráfico usa a data de recebimento. Consulte as fórmulas no [documento de requisitos](docs/requisitos.md#req-15--dashboard-financeiro).
 
 O Início do veterinário adapta os cartões e a lista da Home do protótipo à própria agenda. Após o login, mostra as consultas do dia, pacientes aguardando e atendimentos em andamento ou concluídos. Consultas canceladas aparecem na lista e ficam fora do total. As fichas em andamento e as chegadas têm prioridade visual. O painel permite iniciar ou retomar o atendimento, consultar a ficha concluída e abrir a agenda completa.
 
@@ -84,7 +88,7 @@ Monolito modular em camadas ([ADR-005](docs/adrs/ADR-005-monolito-modular.md)), 
 | Camada (Etapa 1) | Onde está | Conteúdo |
 | --- | --- | --- |
 | Apresentação (`ui`) | `src/app`, `src/ui`, `src/server/http` | Páginas, componentes React e rotas HTTP (`/api/*`), que só chamam serviços de Aplicação |
-| Aplicação (`app`) | `src/server/app` | `auth` (`AuthService`, `UsuarioService`, `RBACManager`, `TokenSessionService`), `cadastros` (`TutorService`, `AnimalService`, `ProfissionalService`), `agendamento` (`AgendamentoService`, `SlotConflictManager`, `AgendaQueryEngine`) e `prontuario` (`ClinicalRecordService`, `VaccineManager`, `PrescriptionEngine`) |
+| Aplicação (`app`) | `src/server/app` | `auth` (`AuthService`, `UsuarioService`, `RBACManager`, `TokenSessionService`), `cadastros` (`TutorService`, `AnimalService`, `ProfissionalService`), `agendamento` (`AgendamentoService`, `SlotConflictManager`, `AgendaQueryEngine`), `financeiro` (`FaturamentoService`, `DashboardService`) e `prontuario` (`ClinicalRecordService`, `VaccineManager`, `PrescriptionEngine`) |
 | Domínio (`domain`) | `src/server/domain` | Entidades, erros de negócio e interfaces de repositório |
 | Infraestrutura (`infra`) | `src/server/infra` | Repositórios SQLite, hash de senha (scrypt), tokens JWT, relógio e geração de documentos PDF (PDFKit) |
 
@@ -120,12 +124,17 @@ Todas as rotas, exceto o login, exigem sessão válida.
 | `GET /api/prontuarios/:id` | REQ 11 | Histórico do animal, vacinações e prescrições |
 | `POST /api/prontuarios/:id/vacinas` | REQ 12 | Registrar vacina, lote, data da aplicação e previsão opcional |
 | `GET /api/atendimentos/:id/prescricao` | REQ 13 | Baixar o PDF de uma prescrição finalizada |
+| `GET /api/financeiro/cobrancas` | REQ 14 | Listar cobranças e tarifa vigente |
+| `PATCH` · `POST /api/financeiro/cobrancas/:id` | REQ 14 | Completar valores ausentes ou registrar recebimento integral |
+| `GET /api/financeiro/cobrancas/:id/recibo` | REQ 14 | Baixar recibo em PDF |
+| `PUT /api/financeiro/tarifa` | REQ 14 | Configurar a tarifa como administrador |
+| `GET /api/financeiro/dashboard?periodo=` | REQ 15 | Indicadores e cobranças para Hoje, Semana ou Mês |
 
-Os procedimentos do atendimento finalizado ficam identificados pelo ID da consulta. Cada item contém `descricao` e `valorCentavos` (nulo quando desconhecido). O incremento financeiro poderá consumir esse registro para preparar a cobrança.
+A finalização grava a cobrança na mesma transação do atendimento. Tarifa e procedimentos são persistidos em centavos, com valor nulo enquanto houver preço a definir. A recepção acessa os itens cobrados e o recibo. Diagnóstico, observações e prescrição permanecem na área clínica.
 
 ## Documentação
 
 - [Requisitos gerais e rastreabilidade da Etapa Final](docs/requisitos.md)
 - [Registro histórico dos requisitos da Sprint da Etapa 2](docs/requisitos-sprint.md)
-- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–013)
+- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–014)
 - [Protótipo de interface](docs/prototipo/index.html) — abra o arquivo no navegador; as telas do sistema reproduzem o protótipo em desktop e em celular

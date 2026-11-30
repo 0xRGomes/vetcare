@@ -3,6 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { FinanceiroSqlite } from "./FinanceiroSqlite";
 import { COLUNAS_NOVAS, ESQUEMA } from "./esquema";
 
 export function caminhoDoBanco(): string {
@@ -21,6 +22,7 @@ export function abrirBanco(caminho = caminhoDoBanco()): DatabaseSync {
       const existentes = db.prepare(`PRAGMA table_info(${tabela})`).all().map((c) => c.name);
       if (!existentes.includes(coluna)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`);
     }
+    new FinanceiroSqlite(db).incorporarHistorico();
   });
   return db;
 }

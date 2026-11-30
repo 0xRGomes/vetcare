@@ -4,8 +4,8 @@
 import { ErroAcessoNegado } from "@/server/domain/erros";
 import type { Perfil, Sessao } from "@/server/domain/modelos";
 
-export type Modulo = "usuarios" | "tutores-e-animais" | "veterinarios" | "agenda" | "clinica";
-export type Nivel = "total" | "leitura" | "propria-agenda" | "sem-acesso";
+export type Modulo = "usuarios" | "tutores-e-animais" | "veterinarios" | "agenda" | "clinica" | "pagamentos" | "dashboard";
+export type Nivel = "registrar" | "total" | "leitura" | "propria-agenda" | "sem-acesso";
 export type Acao = "ler" | "escrever";
 
 export const ROTULO_DO_MODULO: Record<Modulo, string> = {
@@ -13,10 +13,14 @@ export const ROTULO_DO_MODULO: Record<Modulo, string> = {
   "tutores-e-animais": "Tutores e animais",
   veterinarios: "Veterinários",
   agenda: "Agenda",
+  pagamentos: "Pagamentos",
+  dashboard: "Dashboard financeiro e tarifa",
   clinica: "Prontuário e atendimento",
 };
 
 export const MATRIZ_DE_PERMISSOES: Record<Modulo, Record<Perfil, Nivel>> = {
+  pagamentos: { ADMINISTRADOR: "total", RECEPCIONISTA: "registrar", VETERINARIO: "sem-acesso" },
+  dashboard: { ADMINISTRADOR: "total", RECEPCIONISTA: "sem-acesso", VETERINARIO: "sem-acesso" },
   clinica: { ADMINISTRADOR: "leitura", RECEPCIONISTA: "sem-acesso", VETERINARIO: "total" },
   usuarios: { ADMINISTRADOR: "total", RECEPCIONISTA: "sem-acesso", VETERINARIO: "sem-acesso" },
   "tutores-e-animais": { ADMINISTRADOR: "total", RECEPCIONISTA: "total", VETERINARIO: "leitura" },
@@ -32,7 +36,7 @@ export class RBACManager {
   pode(perfil: Perfil, modulo: Modulo, acao: Acao): boolean {
     const nivel = this.nivel(perfil, modulo);
     if (nivel === "sem-acesso") return false;
-    return acao === "ler" || nivel === "total";
+    return acao === "ler" || nivel === "total" || nivel === "registrar";
   }
 
   /** Lança ErroAcessoNegado quando o perfil não pode executar a ação. */
@@ -53,6 +57,8 @@ export class RBACManager {
   /** Resumo das permissões, usado pela interface para exibir ou ocultar ações. */
   permissoes(sessao: Sessao) {
     return {
+      pagamentos: this.pode(sessao.perfil,"pagamentos","escrever"),
+      dashboard: this.pode(sessao.perfil,"dashboard","ler"),
       lerClinica: this.pode(sessao.perfil, "clinica", "ler"),
       escreverClinica: this.pode(sessao.perfil, "clinica", "escrever"),
       inicio: this.pode(sessao.perfil, "agenda", "ler"),

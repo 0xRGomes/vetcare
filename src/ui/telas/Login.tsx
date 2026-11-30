@@ -41,7 +41,7 @@ export function Login() {
         return (
           <form className={celular ? "stack" : "lg-form"} aria-label="Entrar no VetCare" onSubmit={aoEnviar} noValidate>
             <div>
-              <div className="eyebrow">REQ 02 · Autenticar usuário</div>
+              <div className="eyebrow">Autenticar usuário</div>
               <h1 className={celular ? "h1" : undefined} style={celular ? { marginTop: 6 } : undefined}>
                 Entrar
               </h1>

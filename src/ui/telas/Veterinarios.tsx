@@ -342,7 +342,7 @@ export function Veterinarios() {
       <>
         <TopoCelular titulo="Veterinários" />
         <main className="page">
-          <div><div className="eyebrow">REQ 06 · Manter veterinário</div><p className="sub">Profissionais, especialidades e horários que alimentam a agenda.</p></div>
+          <div><div className="eyebrow">Manter veterinário</div><p className="sub">Profissionais, especialidades e horários que alimentam a agenda.</p></div>
           {notificacoes}
           {alerta}
           {equipe}
@@ -355,7 +355,7 @@ export function Veterinarios() {
   return (
     <>
       <header className="d-head">
-        <div><div className="eyebrow">REQ 06 · Manter veterinário</div><h1>Veterinários</h1><p className="sub">Profissionais, especialidades e horários que alimentam a agenda.</p></div>
+        <div><div className="eyebrow">Manter veterinário</div><h1>Veterinários</h1><p className="sub">Profissionais, especialidades e horários que alimentam a agenda.</p></div>
         {podeGerenciar && <Link className="d-btn" href="/veterinarios/novo">+ Novo veterinário</Link>}
       </header>
       {alerta}

@@ -1,6 +1,11 @@
 // Testes dos serviços de Aplicação sobre um banco SQLite em memória.
 // Executar com: npm test
 
+import { Worker } from "node:worker_threads";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { montarServicos, type Servicos } from "@/server/app/container";
@@ -727,5 +732,189 @@ describe("Início do veterinário", () => {
     assert.equal(final.concluidos, 1);
     assert.equal(final.total, 3);
     assert.equal(final.consultas.find(c => c.id === segunda.id)?.status, "Cancelada");
+  });
+});
+
+describe("Financeiro — REQs 14 e 15", () => {
+  function finalizar(procedimentos: { descricao: string; valorCentavos: number | null }[] = []) {
+    const id = s.agenda
+      .resumoDoVeterinario(veterinario)
+      .consultas.find((c) => c.status === "Agendada" || c.status === "Confirmada")!.id;
+    const ficha = s.clinica.iniciar(veterinario, id);
+    s.clinica.salvar(veterinario, id, {
+      ...ficha.registro,
+      queixa: "Retorno",
+      diagnostico: "Avaliação",
+      procedimentos,
+      medicamentos: [{ nome: "Prescrito", dose: "Dose", frequencia: "Diária", duracao: "Um dia" }],
+      versao: ficha.versao,
+      finalizar: true,
+    });
+    return id;
+  }
+  const pix = { forma: "Pix", valor: 1250, confirmado: true };
+  it("preserva preços, separa ausentes de zero e emite recibo do recebimento integral", async () => {
+    const f = s.faturamento;
+    const id = finalizar([
+      { descricao: "Exame clínico", valorCentavos: null },
+      { descricao: "Retorno", valorCentavos: null },
+      { descricao: "Exame clínico", valorCentavos: 250 },
+    ]);
+    assert.equal(f.listar(admin).tarifa, null);
+    assert.equal(f.listar(recepcao).cobrancas[0].itens.length, 2);
+    assert.equal(
+      status(() => f.pagar(recepcao, id, pix)),
+      409,
+    );
+    for (const n of [-1, 0.5, NaN, "0"])
+      assert.equal(
+        status(() => f.configurar(admin, n)),
+        400,
+      );
+    f.configurar(admin, 1000);
+    f.configurar(admin, 2000);
+    assert.equal(
+      status(() => f.complementar(recepcao, id, [{ indice: 0, valor: -2 }])),
+      400,
+    );
+    assert.equal(f.complementar(recepcao, id, [{ indice: 0, valor: 0 }]).total, 1250);
+    assert.equal(
+      status(() => f.pagar(admin, id, { ...pix, valor: 100 })),
+      409,
+    );
+    assert.equal(
+      status(() => f.pagar(admin, id, { ...pix, confirmado: false })),
+      400,
+    );
+    assert.equal(
+      status(() => f.pagar(admin, id, { ...pix, forma: "Cheque" })),
+      400,
+    );
+    assert.equal(f.pagar(recepcao, id, pix).pagamento?.usuarioId, recepcao.usuarioId);
+    assert.equal(
+      status(() => f.pagar(admin, id, pix)),
+      409,
+    );
+    assert.equal(f.pendentes(admin), 0);
+    assert.equal(
+      Buffer.from(await s.recibo(admin, id))
+        .subarray(0, 4)
+        .toString(),
+      "%PDF",
+    );
+    assert.equal(montarServicos(db, relogio).faturamento.recibo(admin, id).pagamento?.valor, 1250);
+    assert.equal(f.listar(admin).tarifa, 2000);
+  });
+  it("aplica RBAC e reverte o pagamento quando a auditoria falha", () => {
+    const f = s.faturamento;
+    const id = finalizar();
+    assert.equal(
+      status(() => f.listar(veterinario)),
+      403,
+    );
+    assert.equal(
+      status(() => f.pagar(veterinario, id, pix)),
+      403,
+    );
+    assert.equal(
+      status(() => f.complementar(veterinario, id, [])),
+      403,
+    );
+    assert.equal(
+      status(() => f.recibo(veterinario, id)),
+      403,
+    );
+    assert.equal(
+      status(() => f.configurar(recepcao, 100)),
+      403,
+    );
+    for (const sessao of [recepcao, veterinario])
+      assert.equal(
+        status(() => s.dashboard.consultar(sessao, "Hoje")),
+        403,
+      );
+    f.configurar(admin, 1250);
+    db.exec("CREATE TRIGGER falha_recebimento BEFORE INSERT ON auditoria BEGIN SELECT RAISE(ABORT,'falha de auditoria'); END");
+    assert.throws(() => f.pagar(recepcao, id, pix), /falha de auditoria/);
+    db.exec("DROP TRIGGER falha_recebimento");
+    assert.equal(f.pendentes(admin), 1);
+    f.pagar(admin, id, pix);
+    assert.match(JSON.stringify(db.prepare("SELECT * FROM auditoria").all()), /registrou recebimento/);
+  });
+  it("separa as datas de atendimento e pagamento no dashboard", () => {
+    const vazio = s.dashboard.consultar(admin, "Hoje");
+    assert.equal(vazio.ticket, null);
+    const id = finalizar();
+    assert.equal(s.dashboard.consultar(admin, "Hoje").semPreco, 1);
+    s.faturamento.configurar(admin, 1250);
+    assert.equal(s.dashboard.consultar(admin, "Hoje").aReceber, 1250);
+    const depois = montarServicos(db, {
+      agora: () => ({ data: "2026-11-16", hora: "10:00", instante: new Date("2026-11-16T13:00Z") }),
+    });
+    depois.faturamento.pagar(admin, id, pix);
+    for (const periodo of ["Hoje", "Semana", "Mês"]) {
+      const painel = depois.dashboard.consultar(admin, periodo);
+      assert.equal(painel.atendimentos, periodo === "Mês" ? 1 : 0);
+      assert.equal(painel.recebido, 1250);
+      assert.equal(painel.aReceber, 0);
+      assert.equal(painel.ticket, 1250);
+      assert.equal(painel.receita.at(-1)?.valor, 1250);
+      assert.equal(painel.formas.find((f) => f.forma === "Pix")?.valor, 1250);
+    }
+  });
+  it("recupera atendimentos antigos uma única vez e serializa recebimentos entre conexões", async () => {
+    const id = finalizar();
+    s.faturamento.configurar(admin, 0);
+    const pasta = mkdtempSync(join(tmpdir(), "vetcare-recebimento-"));
+    const arquivo = join(pasta, "teste.sqlite");
+    const workers: Worker[] = [];
+    try {
+      // Simula a estrutura anterior ao módulo financeiro.
+      db.exec("DROP TABLE pagamentos; DROP TABLE cobrancas; DROP TABLE tarifa_consulta");
+      db.prepare("VACUUM INTO ?").run(arquivo);
+      const migrado = abrirBanco(arquivo);
+      try {
+        const f = montarServicos(migrado, relogio).faturamento;
+        assert.equal(f.pendentes(admin), 1);
+        f.configurar(admin, 0);
+      } finally {
+        migrado.close();
+      }
+      for (let i = 0; i < 2; i++)
+        workers.push(
+          new Worker(
+            `
+        const {workerData,parentPort}=require("node:worker_threads");
+        require("tsx/cjs");
+        const db=require("./src/server/infra/db/conexao.ts").abrirBanco(workerData.arquivo);
+        const f=require("./src/server/app/container.ts").montarServicos(db).faturamento;
+        parentPort.once("message",()=>{
+          let status=200;
+          try { f.pagar(workerData.sessao,workerData.id,{forma:"Dinheiro",valor:0,confirmado:true}); }
+          catch(e){status=e.status || String(e);}
+          finally{db.close();}
+          parentPort.postMessage(status);
+        });
+        parentPort.postMessage("pronto");
+      `,
+            { eval: true, workerData: { arquivo, id, sessao: recepcao } },
+          ),
+        );
+      await Promise.all(workers.map((w) => once(w, "message")));
+      const respostas = workers.map((w) => once(w, "message"));
+      workers.forEach((w) => w.postMessage("registrar"));
+      assert.deepEqual((await Promise.all(respostas)).flat().sort(), [200, 409]);
+      const reaberto = abrirBanco(arquivo);
+      try {
+        const f = montarServicos(reaberto, relogio).faturamento;
+        assert.equal(f.listar(admin).cobrancas.length, 1);
+        assert.equal(f.recibo(admin, id).pagamento?.valor, 0);
+      } finally {
+        reaberto.close();
+      }
+    } finally {
+      await Promise.all(workers.map((w) => w.terminate()));
+      rmSync(pasta, { recursive: true, force: true });
+    }
   });
 });

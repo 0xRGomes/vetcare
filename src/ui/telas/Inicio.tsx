@@ -4,10 +4,11 @@
 
 import { useState } from "react";
 import { api, mensagemDe } from "../api";
+import { AvatarHome } from "../AvatarHome";
 import Link from "next/link";
 import { dataCurta, dataMedia, dataPorExtenso, diaCurto, nomeDoDia } from "@/lib/datas";
 import { TopoCelular, useCasca } from "../Casca";
-import { corDoStatus, iniciais } from "../status";
+import { corDoStatus } from "../status";
 import type { Consulta, ResumoDoDia } from "../tipos";
 import { useDados } from "../useDados";
 
@@ -18,7 +19,7 @@ const quando = (c: Consulta, hoje: string) => (c.data === hoje ? "" : `${diaCurt
 
 export function Inicio() {
   const { sessao, celular } = useCasca();
-  const { dados: r, erro: erroResumo, recarregar } = useDados<ResumoDoDia>("/api/inicio", 60_000);
+  const { dados: r, erro: erroResumo, recarregar } = useDados<ResumoDoDia & {pagamentosPendentes:number}>("/api/inicio", 60_000);
   const [enviando, setEnviando] = useState<number | null>(null);
   const [erroChegada, setErroChegada] = useState("");
   const erro = erroChegada || erroResumo;
@@ -49,9 +50,7 @@ export function Inicio() {
         <TopoCelular
           titulo="Início"
           direita={
-            <span className="av sm" style={{ background: "#A3CF8F", color: "#0B2A66" }} aria-label={sessao.nome}>
-              {iniciais(sessao.nome)}
-            </span>
+            <AvatarHome nome={sessao.nome} />
           }
         />
         <main className="page">
@@ -89,9 +88,9 @@ export function Inicio() {
                   <small>Check-in feito</small>
                 </div>
                 <div className="kpi">
-                  <span>Tutores cadastrados</span>
-                  <b>{r.tutores}</b>
-                  <small>Cadastros ativos</small>
+                  <span>Pagamentos pendentes</span>
+                  <b>{r.pagamentosPendentes}</b>
+                  <small>Cobranças em aberto</small>
                 </div>
                 <div className="kpi" style={{ background: "#A3CF8F", borderColor: "#A3CF8F", color: "#0B2A66" }}>
                   <span style={{ color: "#0B2A66" }}>Animais cadastrados</span>
@@ -194,9 +193,9 @@ export function Inicio() {
               <small>Check-in realizado</small>
             </div>
             <div className="d-kpi">
-              <span>Tutores cadastrados</span>
-              <b>{r.tutores}</b>
-              <small>Cadastros ativos na clínica</small>
+              <span>Pagamentos pendentes</span>
+              <b>{r.pagamentosPendentes}</b>
+              <small>Cobranças em aberto</small>
             </div>
             <div className="d-kpi green">
               <span>Animais cadastrados</span>

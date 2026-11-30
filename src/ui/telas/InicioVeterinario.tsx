@@ -1,6 +1,7 @@
 "use client";
 
 import { SaudacaoInicio } from "../SaudacaoInicio";
+import { AvatarHome } from "../AvatarHome";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -42,7 +43,7 @@ export function InicioVeterinario() {
   ] as const : [];
   const consultas = dados?.consultas.slice().sort((a,b) => prioridade(a.status) - prioridade(b.status) || a.hora.localeCompare(b.hora));
   return <>
-    {celular && <TopoCelular titulo="Início" />}
+    {celular && <TopoCelular titulo="Início" direita={<AvatarHome nome={sessao.nome} />} />}
     <div className={celular ? "page vet-home" : "vet-home"}>
       <header className={celular ? "" : "d-head"}>
         <div><div className="eyebrow">{dados ? (celular ? dataMedia(dados.hoje) : dataPorExtenso(dados.hoje)).replace(",", " ·") : " "}</div>

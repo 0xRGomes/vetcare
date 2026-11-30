@@ -331,7 +331,7 @@ export function NovoAgendamento() {
           <>
             <main className="page withcta">
               <div>
-                <div className="eyebrow">REQ 07 · Passo {passo} de 3</div>
+                <div className="eyebrow">Passo {passo} de 3</div>
                 <div className="steps" aria-hidden="true">
                   <i style={{ background: cor(1) }} />
                   <i style={{ background: cor(2) }} />
@@ -423,7 +423,7 @@ export function NovoAgendamento() {
           ‹ Voltar para a agenda
         </Link>
         <div className="eyebrow" style={{ marginTop: 12 }}>
-          REQ 07 · Agendar consulta
+          Agendar consulta
         </div>
         <h1>Novo agendamento</h1>
       </header>

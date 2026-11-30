@@ -210,7 +210,7 @@ export function Agenda() {
         />
         <main className="page">
           <div>
-            <div className="eyebrow">REQ 09 · Consultar agenda</div>
+            <div className="eyebrow">Consultar agenda</div>
             <h2 className="h1" style={{ marginTop: 4 }}>
               {visao === "prof" && escopoProfissional === "futuras" ? "Todas as consultas futuras" : dataMedia(data)}
             </h2>
@@ -416,7 +416,7 @@ export function Agenda() {
     <>
       <header className="d-head">
         <div>
-          <div className="eyebrow">REQ 09 · Consultar agenda</div>
+          <div className="eyebrow">Consultar agenda</div>
           <h1>{titulo}</h1>
           <p className="sub">
             {visao === "semana"

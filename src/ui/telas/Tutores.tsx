@@ -164,7 +164,7 @@ function FormTutor({ tutor, celular, aoSalvar, aoCancelar }: { tutor: Tutor | nu
           }
         />
         <main className="page withcta">
-          <div className="eyebrow">REQ 04 · {titulo}</div>
+          <div className="eyebrow">{titulo}</div>
           <form id="form-tutor" className="stack" aria-label={titulo} noValidate onSubmit={enviar}>
             {campos}
             {endereco}
@@ -185,7 +185,7 @@ function FormTutor({ tutor, celular, aoSalvar, aoCancelar }: { tutor: Tutor | nu
   return (
     <form aria-label={titulo} className="d-card" style={{ border: "2px solid #3651D9", display: "flex", flexDirection: "column", gap: 16 }} noValidate onSubmit={enviar}>
       <div>
-        <div className="eyebrow t">REQ 04 · {titulo}</div>
+        <div className="eyebrow t">{titulo}</div>
         <h2 className="h2" style={{ margin: "4px 0 0", fontSize: 28 }}>
           {titulo}
         </h2>
@@ -350,7 +350,7 @@ function FormAnimal({ tutorId, animal, celular, aoSalvar, aoExcluir }: { tutorId
   return (
     <form aria-label={rotulo} className="d-form3" style={{ borderTop: "1px solid #DCE3EF", paddingTop: 18 }} noValidate onSubmit={enviar}>
       <div className="eyebrow t" style={{ gridColumn: "1 / -1" }}>
-        REQ 05 · {animal ? `Editar ${animal.nome}` : "Novo animal"}
+        {animal ? `Editar ${animal.nome}` : "Novo animal"}
       </div>
       {nome}
       {especie}
@@ -597,7 +597,6 @@ export function Tutores() {
       <>
         <TopoCelular titulo="Tutores e animais" />
         <main className="page">
-          <div className="eyebrow">REQ 04 · REQ 05</div>
           <label className="search">
             <Lupa size={20} />
             <input type="search" aria-label="Buscar tutor ou animal" placeholder="Nome, CPF, telefone ou animal" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -775,7 +774,7 @@ export function Tutores() {
     <>
       <header className="d-head">
         <div>
-          <div className="eyebrow">REQ 04 · Manter tutor · REQ 05 · Manter animal</div>
+          <div className="eyebrow">Manter tutor · Manter animal</div>
           <h1>Tutores e animais</h1>
         </div>
         {podeEditar && (

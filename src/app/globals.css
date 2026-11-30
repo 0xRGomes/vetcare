@@ -543,3 +543,68 @@ body{-webkit-text-size-adjust:100%}
 .m .vet-home-acoes { width: 100%; }
 .m .vet-home-acoes > * { flex: 1; }
 .m .vet-home header > a { margin-top: 12px; }
+
+/* Financeiro: o mesmo detalhe de cobrança ocupa a lateral ou a folha móvel. */
+.financeiro,.fin-stack,.fin-cartao { display: grid; gap: 14px; min-width: 0; }
+.financeiro { gap: 24px; }
+.financeiro h2,.fin-sheet h2 { margin: 0; color: #0b3a8f; font-size: 20px; }
+.fin-colunas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr); gap: 24px; align-items: start; }
+.fin-linha,.fin-tarifa { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.fin-tarifa { justify-content: flex-start; align-items: flex-end; }
+.financeiro label:has(.inp),.fin-sheet label:has(.inp) { display: grid; gap: 6px; }
+.fin-tabela,.fin-barras { overflow-x: auto; }
+.fin-tabela table { width: 100%; border-collapse: collapse; text-align: left; }
+.fin-tabela th { background: #0b3a8f; color: white; }
+.fin-tabela td,.fin-tabela th { padding: 10px; border-bottom: 1px solid #dce3ef; }
+.fin-tabela tr[data-selecionada=true] { background: #e6ebff; }
+.fin-total { font-size: 28px; color: #0b3a8f; }
+.fin-opcoes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.fin-opcoes button { white-space: normal; }
+.fin-opcoes [aria-pressed=true] { background: #e6ebff; border-color: #004aad; }
+.fin-stack fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fin-stack legend { padding-bottom: 8px; font-weight: 600; }
+.fin-barras { display:flex; align-items:flex-end; gap:10px; padding:8px 0; }
+.fin-barra { display:grid; justify-items:center; flex:1 0 auto; gap:6px; font-family:'DM Mono',monospace; }
+.fin-barra i { width:32px; background:#5271ff; border-radius:5px 5px 0 0; }
+.financeiro progress { width:100%; accent-color:#004aad; }
+.fin-cartao { border-top:1px solid #dce3ef; padding-top:12px; }
+.m .fin-colunas { grid-template-columns:minmax(0,1fr); gap:16px; }
+.m .financeiro .d-card { padding:16px; }
+.fin-sheet { position:fixed; inset:auto 0 0; width:min(100%,430px); max-height:88dvh; overflow:auto; margin:0 auto; padding:20px; border:0; border-radius:22px 22px 0 0; color:#1e2b4a; }
+.fin-sheet::backdrop { background:#0b2a6680; }
+.fin-sheet > button { float:right; }
+
+.financeiro :is(.d-kpis,.kpis) > :first-child {background:#0b3a8f;border-color:#0b3a8f}
+.financeiro :is(.d-kpis,.kpis) > :first-child span {color:#c8d6ff}
+.financeiro :is(.d-kpis,.kpis) > :first-child b {color:white}
+.financeiro :is(.d-kpis,.kpis) > :last-child {background:#fff1e0;border-color:#fff1e0}
+.financeiro :is(.d-kpis,.kpis) > :last-child :is(span,b) {color:#7a3e00}
+.financeiro .fin-colunas {align-items:stretch}
+.financeiro .fin-colunas > section {align-content:start}
+.fin-barras {min-height:220px;border-bottom:1px solid #dce3ef}
+.fin-barra {min-width:44px;font-size:13px;color:#3d4a63}
+.fin-barra i {width:100%;max-width:48px;border-radius:8px 8px 0 0}
+.fin-barra:last-child i {background:#a3cf8f}
+.fin-metodo {display:grid;gap:6px}
+.fin-metodo .fin-linha {font-weight:600}
+.fin-metodo progress {appearance:none;display:block;height:10px;border:0;border-radius:99px;overflow:hidden;background:#e6ebf5}
+.fin-metodo progress::-webkit-progress-bar {background:#e6ebf5}
+.fin-metodo progress::-webkit-progress-value {background:var(--forma);border-radius:99px}
+.fin-metodo progress::-moz-progress-bar {background:var(--forma);border-radius:99px}
+.fin-metodo:nth-of-type(1) {--forma:#004aad}
+.fin-metodo:nth-of-type(2) {--forma:#5271ff}
+.fin-metodo:nth-of-type(3) {--forma:#38b6ff}
+.fin-metodo:nth-of-type(4) {--forma:#a3cf8f}
+.fin-cobrancas {display:grid;gap:24px;min-width:0}
+.fin-cobrancas aside {scroll-margin:24px}
+.fin-cobrancas aside form {max-width:720px}
+.fin-total {border-top:1px solid #dce3ef;padding-top:12px}
+.m .financeiro .d-head {display:grid;gap:12px}
+.m .fin-barras {min-height:150px}
+.m .fin-cobrancas {gap:16px}
+.m .fin-cartao {padding:14px;border:1px solid #dce3ef;border-radius:14px;gap:6px}
+.m .fin-cartao button {justify-self:start}
+.m .financeiro .seg {width:100%;justify-self:stretch}
+.m .financeiro .d-head {grid-template-columns:minmax(0,1fr)}
+.m .fin-barras {gap:3px}
+.m .fin-barra {flex:1 0 24px;min-width:0;font-size:12px}

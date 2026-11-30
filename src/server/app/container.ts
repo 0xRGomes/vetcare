@@ -1,6 +1,9 @@
 // Raiz de composição: liga os serviços de Aplicação às implementações de Infraestrutura.
 // É o único ponto em que a Aplicação conhece classes concretas da Infraestrutura.
 
+import { FaturamentoService } from "./financeiro/FaturamentoService";
+import { DashboardService } from "./financeiro/DashboardService";
+import { FinanceiroSqlite } from "@/server/infra/db/FinanceiroSqlite";
 import { ClinicaSqlite } from "@/server/infra/db/ClinicaSqlite";
 import { ClinicalRecordService } from "./prontuario/ClinicalRecordService";
 import { PrescriptionEngine } from "./prontuario/PrescriptionEngine";
@@ -63,11 +66,20 @@ export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSis
   const sessoes = new TokenSessionService(emissorJwt, usuarios);
   const conflitos = new SlotConflictManager(consultas, relogio);
 
+  const repoFinanceiro = new FinanceiroSqlite(db);
+  const faturamento = new FaturamentoService(repoFinanceiro,rbac,transacao,auditoria,relogio);
   const repoClinico = new ClinicaSqlite(db);
   const auditar = auditoriaClinica(auditoria, relogio);
   return {
     rbac,
-    clinica: new ClinicalRecordService(repoClinico, consultas, auditar, transacao, rbac, relogio),
+    faturamento,
+    dashboard: new DashboardService(repoFinanceiro,rbac,relogio),
+    async recibo(sessao: import("@/server/domain/modelos").Sessao,id: number) {
+      const cobranca = faturamento.recibo(sessao,id);
+      const { pdfRecibo } = await import("@/server/infra/documentos/recibo");
+      return pdfRecibo(cobranca);
+    },
+    clinica: new ClinicalRecordService(repoClinico, consultas, auditar, transacao, rbac, relogio, id => repoFinanceiro.gerar(id)),
     vacinas: new VaccineManager(repoClinico, transacao, rbac, relogio, auditar),
     prescricoes: new PrescriptionEngine(repoClinico, rbac, auditar, async ficha => {
       const { pdfPrescricao } = await import("@/server/infra/documentos/prescricao");

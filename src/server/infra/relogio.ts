@@ -2,10 +2,10 @@
 
 import type { Relogio } from "@/server/domain/repositorios";
 
-const FUSO = process.env.VETCARE_TZ || "America/Bahia";
+export const fusoDaClinica = process.env.VETCARE_TZ || "America/Bahia";
 
 const formatador = new Intl.DateTimeFormat("en-CA", {
-  timeZone: FUSO,
+  timeZone: fusoDaClinica,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

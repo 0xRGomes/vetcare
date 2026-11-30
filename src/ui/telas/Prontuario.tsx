@@ -110,7 +110,7 @@ export function TelaProntuario({ id }: { id: number }) {
         ) : (
           <>
             <header>
-              <small className="eyebrow">REQ 11 · Prontuário · REQ 12 · Vacinação</small>
+              <small className="eyebrow">Prontuário · Vacinação</small>
               <h1>Prontuário de {p.nome}</h1>
               <p>
                 {p.especie} · {p.raca} · Nasc. {dataBR(p.nascimento)} · Tutor: {p.tutor}

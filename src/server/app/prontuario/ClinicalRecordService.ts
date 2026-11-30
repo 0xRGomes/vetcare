@@ -51,6 +51,7 @@ export class ClinicalRecordService {
     private tx: TransacaoRepository,
     private rbac: RBACManager,
     private relogio: Relogio,
+    private gerarCobranca: (consultaId: number) => void,
   ) {}
 
   private consulta(s: Sessao, id: number) {
@@ -112,7 +113,10 @@ export class ClinicalRecordService {
       if (typeof entrada.finalizar !== "boolean") throw new ErroDeValidacao("Informe se deseja finalizar.");
       const registro = validarRegistro(entrada, entrada.finalizar);
       this.repo.salvar(id, registro, entrada.finalizar ? this.relogio.agora().instante.toISOString() : null);
-      if (entrada.finalizar) this.consultas.atualizarStatusClinico(id, "Concluída");
+      if (entrada.finalizar) {
+        this.consultas.atualizarStatusClinico(id, "Concluída");
+        this.gerarCobranca(id);
+      }
       this.auditar(s, `${entrada.finalizar ? "finalizou" : "atualizou"} o atendimento da consulta ${id}`);
       return this.repo.atendimento(id)!;
     });

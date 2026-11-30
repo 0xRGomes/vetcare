@@ -31,6 +31,7 @@ const COR_DO_STATUS = { Ativo: "#2F5D1E", Bloqueado: "#9B1C1C", Inativo: "#5B678
 const NIVEIS: Record<Nivel, { t: string; background: string; color: string }> = {
   total: { t: "Total", background: "#0B3A8F", color: "#FFFFFF" },
   leitura: { t: "Leitura", background: "#E1F3FE", color: "#075985" },
+  registrar: { t: "Registrar", background: "#E1F3FE", color: "#075985" },
   "propria-agenda": { t: "Própria agenda", background: "#E1F3FE", color: "#075985" },
   "sem-acesso": { t: "Sem acesso", background: "#F1F3F7", color: "#5B6782" },
 };
@@ -316,7 +317,7 @@ export function Usuarios() {
       <>
         <TopoCelular titulo="Usuários e perfis" />
         <main className="page">
-          <div className="eyebrow">REQ 01 · Manter usuário</div>
+          <div className="eyebrow">Manter usuário</div>
           <label className="search">
             <Lupa size={20} />
             <input type="search" aria-label="Buscar usuário" placeholder="Buscar por nome ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -405,7 +406,7 @@ export function Usuarios() {
     <>
       <header className="d-head">
         <div>
-          <div className="eyebrow">REQ 01 · Manter usuário</div>
+          <div className="eyebrow">Manter usuário</div>
           <h1>Usuários e perfis</h1>
           <p className="sub">Inclua, altere, desative e consulte quem acessa o sistema e com qual perfil.</p>
         </div>

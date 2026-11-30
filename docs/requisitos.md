@@ -1,6 +1,6 @@
 # Requisitos funcionais — Etapa Final
 
-A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. Com o módulo clínico, são **12 de 17 requisitos implementados (70,6%)** e **5 pendentes**. Os REQs 14 e 15 compõem o próximo incremento, conforme a [ADR-013](adrs/ADR-013-escopo-funcional-etapa-final.md).
+A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. Com o financeiro, são **14 de 17 requisitos implementados (82,4%)** e **3 pendentes**, conforme a [ADR-013](adrs/ADR-013-escopo-funcional-etapa-final.md).
 
 | Meta | Requisitos completos | Percentual |
 | --- | --- | --- |
@@ -24,14 +24,16 @@ Atualize a situação, a etapa da entrega e a rastreabilidade de cada requisito 
 | 11 | Manter prontuário | Implementado | Final · Clínico |
 | 12 | Registrar vacinação | Implementado | Final · Clínico |
 | 13 | Emitir prescrição | Implementado | Final · Clínico |
-| 14 | Registrar pagamento | Pendente | — |
-| 15 | Dashboard financeiro | Pendente | — |
+| 14 | Registrar pagamento | Implementado | Final · Financeiro |
+| 15 | Dashboard financeiro | Implementado | Final · Financeiro |
 | 16 | Notificar tutor | Pendente | — |
 | 17 | Gerar relatórios gerenciais | Pendente | — |
 
 ## Critérios de aceite e evidências
 
 Os testes automatizados usam SQLite em memória. Os oito requisitos da base também foram exercitados pela API em banco isolado, incluindo agendamentos concorrentes entre dois processos. No Chromium, foram validados os fluxos de agenda, agendamento, cancelamento e reativação de veterinários, com telas de desktop e celular. O incremento clínico também foi exercitado no Chromium em 1440 × 960 e 390 × 844, da abertura pela agenda até a consulta do histórico, a vacinação e o download do PDF. A API foi exercitada com os três perfis em SQLite isolado.
+
+No incremento financeiro, o Chromium percorreu agendamento, check-in, finalização, complementação de preço, pagamento, recibo e dashboard em 1440 × 960 e 390 × 844. O teste de concorrência usa duas conexões independentes a um arquivo SQLite temporário e verifica o pagamento após reabrir o banco.
 
 ### REQ 01 — Manter usuário
 
@@ -143,11 +145,23 @@ Cada medicamento exige nome, dosagem, frequência e duração. Ao finalizar um a
 
 ### REQ 14 — Registrar pagamento
 
-Registrar o pagamento de uma cobrança e exibir sua situação e forma de pagamento. Confirmar regras de valores, formas aceitas e estornos.
+A finalização gera uma única cobrança com animal, tutor, consulta e procedimentos. A primeira configuração administrativa da tarifa preenche as consultas ainda sem tarifa, inclusive as de atendimentos anteriores incorporados na abertura do banco. Mudanças posteriores valem para novas cobranças. O exame clínico básico sem preço está incluído na consulta. Um procedimento explicitamente precificado, inclusive com zero, mantém o valor informado. Medicamentos prescritos ficam fora da cobrança.
+
+Administração e recepção podem preencher valores ausentes. O recebimento exige tarifa, preços de todos os itens, conferência do total integral e confirmação manual. Registra valor, forma (Pix, crédito, débito ou dinheiro), data e operador, atualiza a pendência na Home e disponibiliza o recibo em PDF. A chave única e a transação de escrita impedem dupla baixa.
 
 ### REQ 15 — Dashboard financeiro
 
-Consultar por período os valores recebidos e a receber, atendimentos e ticket médio. Confirmar definições dos indicadores e períodos.
+O administrador filtra hoje, semana desde segunda-feira ou mês desde o primeiro dia, até hoje no fuso da clínica. Os indicadores usam centavos inteiros.
+
+| Indicador | Cálculo e referência temporal |
+| --- | --- |
+| Recebido e receita diária | Soma dos pagamentos pela data de recebimento |
+| A receber | Soma das cobranças em aberto totalmente precificadas, pela data da consulta. A quantidade ainda sem preço aparece separadamente |
+| Atendimentos realizados | Quantidade de atendimentos finalizados com consulta no período |
+| Ticket médio | Total recebido dividido pela quantidade de pagamentos no período, arredondado ao centavo. Sem pagamentos, exibe travessão |
+| Formas de pagamento | Participação do valor de cada forma no total recebido. Sem receita positiva, exibe estado vazio |
+
+A lista do período inclui a cobrança se a consulta ou o recebimento pertencer ao intervalo. A opção **Todas as datas** amplia somente a listagem.
 
 ### REQ 16 — Notificar tutor
 
@@ -173,7 +187,9 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 | REQ 11 | `/prontuarios/:id` | GET `/api/prontuarios/:id` (ID do animal) | `ClinicalRecordService.prontuario` | Histórico, vínculos, auditoria e RBAC |
 | REQ 12 | Prontuário → Vacinas | POST `/api/prontuarios/:id/vacinas` | `VaccineManager.vacinar` | Aplicação, lote, próxima dose, duplicidade e perfil |
 | REQ 13 | Atendimento e prontuário → Prescrições | GET `/api/atendimentos/:id/prescricao` | `PrescriptionEngine.emitirPdf` | Campos obrigatórios, finalização, PDF e acesso |
+| REQ 14 | /financeiro (Pagamentos), /inicio | GET /api/financeiro/cobrancas, PATCH e POST /api/financeiro/cobrancas/:id, GET /api/financeiro/cobrancas/:id/recibo, PUT /api/financeiro/tarifa | FaturamentoService | Financeiro — REQs 14 e 15 |
+| REQ 15 | /financeiro (Financeiro) | GET /api/financeiro/dashboard?periodo= | DashboardService | Indicadores, filtros e permissões |
 
 Os testes estão em `tests/servicos.test.ts` e rodam com `npm test`.
 
-Os REQs 03 e 14–17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.
+Os REQs 03, 16 e 17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.

@@ -77,7 +77,7 @@ function Editor({
       <div className="clin-bloco">
         <section className={painel}>
           <header>
-            <small className="eyebrow">REQ 10 · Registrar atendimento</small>
+            <small className="eyebrow">Registrar atendimento</small>
             <h2>Registro clínico</h2>
           </header>
           <label>
@@ -167,7 +167,7 @@ function Editor({
         </section>
         <section className={painel} aria-label="Prescrição">
           <header>
-            <small className="eyebrow">REQ 13 · Emitir prescrição</small>
+            <small className="eyebrow">Emitir prescrição</small>
             <h2>Prescrição</h2>
           </header>
           {meds.map((m, i) => (
