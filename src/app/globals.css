@@ -608,3 +608,22 @@ body{-webkit-text-size-adjust:100%}
 .m .financeiro .d-head {grid-template-columns:minmax(0,1fr)}
 .m .fin-barras {gap:3px}
 .m .fin-barra {flex:1 0 24px;min-width:0;font-size:12px}
+
+.rel-tipos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.rel-tipos button{display:grid;justify-items:start;gap:6px;text-align:left;min-height:104px;padding:18px;border:1px solid #dce3ef;border-radius:16px;background:white;color:#0b3a8f;font:inherit;cursor:pointer}
+.rel-tipos button b{font-size:18px}
+.rel-tipos button span{font-size:14px}
+.rel-tipos button[aria-pressed=true]{background:#0b3a8f;color:white;border-color:#0b3a8f}
+.rel-filtros{display:grid;align-items:end;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:16px}
+.rel-filtros[hidden]{display:none}
+.rel-filtros .inp{width:100%;min-width:0}
+.rel-resultados{display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,25%);align-items:start;gap:24px}
+.rel-recente{display:grid;gap:4px;padding-top:10px;border-top:1px solid #dce3ef}
+.rel-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.relatorios h2{margin:0;color:#0b3a8f;font-size:20px}
+.m .rel-tipos,.m .rel-filtros{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.m .rel-tipos button{min-height:96px;padding:12px}
+.m .rel-filtros{margin-top:12px}
+.m .rel-filtros .btn{grid-column:1/-1}
+.m .rel-resultados{grid-template-columns:minmax(0,1fr);gap:16px}
+@media(max-width:1100px){.d .rel-tipos,.d .rel-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}.d .rel-resultados{grid-template-columns:minmax(0,1fr)}}

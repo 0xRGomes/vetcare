@@ -321,10 +321,10 @@ export class SqliteAnimalRepository implements AnimalRepository {
     return l ? paraAnimal(l) : null;
   }
 
-  criar(tutorId: number, d: Parameters<AnimalRepository["criar"]>[1]) {
+  criar(tutorId: number, d: Parameters<AnimalRepository["criar"]>[1], cadastradoEm: string) {
     const r = this.db
-      .prepare("INSERT INTO animais (tutor_id, nome, especie, raca, sexo, nascimento) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(tutorId, d.nome, d.especie, d.raca, d.sexo, d.nascimento);
+      .prepare("INSERT INTO animais (tutor_id, nome, especie, raca, sexo, nascimento, cadastrado_em) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(tutorId, d.nome, d.especie, d.raca, d.sexo, d.nascimento, cadastradoEm);
     return Number(r.lastInsertRowid);
   }
 

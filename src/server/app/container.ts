@@ -1,3 +1,5 @@
+import { ReportEngine } from "./relatorios/ReportEngine";
+import { RelatoriosSqlite } from "@/server/infra/db/RelatoriosSqlite";
 import { smtp } from "@/server/infra/email/smtp";
 import { RecuperacaoSqlite } from "@/server/infra/db/RecuperacaoSqlite";
 import { RecuperacaoService } from "./auth/RecuperacaoService";
@@ -81,6 +83,9 @@ export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSis
   return {
     rbac,
     notificacoes: new NotificationService(new NotificacoesSqlite(db), rbac, relogio, email, process.env.APP_BASE_URL || "http://localhost:3000", horarioDaClinica),
+    relatorios: new ReportEngine(new RelatoriosSqlite(db), rbac, relogio,
+      f => repoFinanceiro.recebidas(f.de, f.ate, f.veterinario, f.especie),
+      instante => horarioDaClinica(instante).slice(0, 10)),
     recuperacao: new RecuperacaoService(new RecuperacaoSqlite(db),usuarios,hashScrypt,transacao,relogio,email,process.env.APP_BASE_URL || "http://localhost:3000"),
     faturamento,
     dashboard: new DashboardService(repoFinanceiro,rbac,relogio),

@@ -20,7 +20,7 @@ export class AnimalService {
   cadastrar(sessao: Sessao, tutorId: number, entrada: Record<string, unknown>): Animal {
     this.rbac.exigir(sessao, "tutores-e-animais", "escrever");
     if (!Number.isInteger(tutorId) || !this.tutores.buscarPorId(tutorId)) throw new ErroNaoEncontrado("Tutor não encontrado.");
-    const id = this.animais.criar(tutorId, this.validar(entrada));
+    const id = this.animais.criar(tutorId, this.validar(entrada), this.relogio.agora().data);
     return this.animais.buscarPorId(id)!;
   }
 

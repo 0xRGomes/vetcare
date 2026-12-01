@@ -1102,3 +1102,80 @@ it("REQ 16 — envia avisos operacionais sem a preferência de lembretes", async
   await s.notificacoes.processar();
   assert.ok(mensagens.some(m => m.startsWith("ana@example.test\nConsulta cancelada")));
 });
+
+describe("REQ 17 — Relatórios gerenciais", () => {
+  const periodo = { de: "2026-11-10", ate: "2026-11-10" };
+  function finalizar() {
+    const id = Number(db.prepare("SELECT id FROM consultas WHERE animal_id=1 AND profissional_id=1 AND data=? LIMIT 1").get(periodo.de)!.id);
+    db.prepare("UPDATE consultas SET motivo='Retorno' WHERE id=?").run(id);
+    const ficha = s.clinica.iniciar(veterinario, id);
+    s.clinica.salvar(veterinario,id,{
+      ...ficha.registro,versao:ficha.versao,finalizar:true,queixa:"Retorno",diagnostico:"Avaliação",
+      procedimentos:[{descricao:"Citologia",valorCentavos:250}],
+    });
+    return id;
+  }
+
+  it("conta finalizações e retornos com filtros de espécie, profissional e data", () => {
+    finalizar();
+    const filtro={...periodo,tipo:"atendimentos",veterinario:1,especie:"Canina"};
+    assert.deepEqual(s.relatorios.gerar(admin,filtro).resultado.total,["Total","1","1","1"]);
+    for(const outros of [{veterinario:2},{especie:"Felina"},{de:AMANHA,ate:AMANHA}]){
+      const resultado=s.relatorios.gerar(admin,{...filtro,...outros}).resultado;
+      assert.deepEqual(resultado.linhas,[]);
+      assert.deepEqual(resultado.total,["Total","0","0","0"]);
+    }
+  });
+
+  it("registra datas novas e distingue previsões vacinais de histórico sem data", () => {
+    const pet=s.animais.cadastrar(recepcao,1,{nome:"Novo",especie:"Canina",sexo:"Macho",nascimento:"2026-01-01"});
+    db.prepare("INSERT INTO vacinacoes(animal_id,profissional_id,veterinario,nome,aplicacao,lote,proxima_dose) VALUES(?,1,'Paulo','V1','2026-10-01','L1','2026-11-09')").run(pet.id);
+    const {resultado}=s.relatorios.gerar(admin,{...periodo,tipo:"animais",especie:"Canina",veterinario:2});
+    assert.equal(resultado.filtros.veterinario,null);
+    assert.equal(resultado.linhas.length,1);
+    assert.equal(resultado.total[1],"1");
+    assert.equal(resultado.total[3],"1");
+    assert.ok(Number(resultado.total[6])>0);
+  });
+
+  it("compara situações reais com período anterior e trata denominadores vazios", () => {
+    db.prepare("INSERT INTO consultas(animal_id,profissional_id,data,hora,motivo,status,criado_em) VALUES(1,1,'2026-11-09','09:00','Retorno','Cancelada','2026-11-08')").run();
+    const {resultado}=s.relatorios.gerar(admin,{...periodo,tipo:"consultas",veterinario:1,especie:"Canina"});
+    assert.ok(resultado.linhas.some(l=>l[0]==="Cancelada" && l[1]==="0" && l[3]==="1" && l[4]==="-100%"));
+    assert.ok(resultado.linhas.every(l=>l[0]!=="Faltas"));
+    const vazio=s.relatorios.gerar(admin,{tipo:"consultas",de:"2027-01-01",ate:"2027-01-01"}).resultado;
+    assert.deepEqual(vazio.total,["Total de agendamentos","0","0%","0","—"]);
+  });
+
+  it("usa recebimentos e itens reais, congela a prévia e registra as exportações", async () => {
+    const id=finalizar();
+    s.faturamento.configurar(admin,1000);
+    const f={...periodo,tipo:"financeiro",veterinario:1,especie:"Canina"};
+    const antes=s.relatorios.gerar(admin,f);
+    assert.deepEqual(antes.resultado.total,["Total","0","R$\u00a00,00","—"]);
+    s.faturamento.pagar(recepcao,id,{forma:"Pix",valor:1250,confirmado:true});
+    const depois=s.relatorios.gerar(admin,f);
+    assert.deepEqual(depois.resultado.total,["Total","2","R$\u00a012,50","R$\u00a012,50"]);
+    assert.equal(depois.resultado.linhas[1][0],"Citologia");
+    assert.deepEqual(s.relatorios.obter(admin,antes.id),antes.resultado);
+    const {csvRelatorio,pdfRelatorio}=await import("@/server/infra/documentos/relatorio");
+    assert.match(csvRelatorio(depois.resultado),/"Citologia";"1";"R\$\s2,50"/);
+    assert.match(csvRelatorio(depois.resultado),/Canina/);
+    assert.equal(Buffer.from(await pdfRelatorio(depois.resultado)).subarray(0,4).toString(),"%PDF");
+    s.relatorios.exportado(admin,depois.id,"PDF");
+    assert.equal(s.relatorios.painel(admin).recentes[0].formato,"PDF");
+    assert.equal(s.relatorios.painel(admin).recentes[0].autor,admin.nome);
+  });
+
+  it("reserva geração, histórico e exportação para administração", () => {
+    const f={...periodo,tipo:"consultas"};
+    const r=s.relatorios.gerar(admin,f);
+    for(const sessao of [recepcao,veterinario]){
+      assert.equal(status(()=>s.relatorios.painel(sessao)),403);
+      assert.equal(status(()=>s.relatorios.gerar(sessao,f)),403);
+      assert.equal(status(()=>s.relatorios.obter(sessao,r.id)),403);
+      assert.equal(status(()=>s.relatorios.exportado(sessao,r.id,"CSV")),403);
+    }
+    assert.equal(status(()=>s.relatorios.gerar(admin,{...f,ate:"2026-11-09"})),400);
+  });
+});

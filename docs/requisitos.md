@@ -1,6 +1,6 @@
 # Requisitos funcionais — Etapa Final
 
-A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. O financeiro atingiu a meta mínima de 14/17. Com notificações por e-mail são **16 de 17 requisitos implementados (94,1%)**. Relatórios gerenciais permanecem pendentes.
+A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. O financeiro atingiu a meta mínima de 14/17. Com relatórios gerenciais, são **17 de 17 requisitos implementados (100%) no escopo acadêmico**. Notificações continuam limitadas ao e-mail conforme a [ADR-016](adrs/ADR-016-notificacoes-por-email.md).
 
 | Meta | Requisitos completos | Percentual |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Atualize a situação, a etapa da entrega e a rastreabilidade de cada requisito 
 | 14 | Registrar pagamento | Implementado | Final · Financeiro |
 | 15 | Dashboard financeiro | Implementado | Final · Financeiro |
 | 16 | Notificar tutor | Implementado no escopo por e-mail | Final · Notificações |
-| 17 | Gerar relatórios gerenciais | Pendente | — |
+| 17 | Gerar relatórios gerenciais | Implementado | Final · Relatórios |
 
 ## Critérios de aceite e evidências
 
@@ -169,7 +169,14 @@ O tutor com e-mail cadastrado recebe avisos operacionais de agendamento com link
 
 ### REQ 17 — Gerar relatórios gerenciais
 
-Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e consultar a prévia. Confirmar tipos obrigatórios e formatos de exportação.
+A administração pode gerar prévia, PDF e CSV com o mesmo resultado persistido. Os filtros usam datas inclusivas e os arquivos registram os filtros aplicados. O histórico mostra as últimas oito gerações, com autor e último formato exportado.
+
+| Relatório | Fonte, fórmulas e adaptações |
+| --- | --- |
+| Atendimentos | Contagem por veterinário pela data de finalização no fuso da clínica. Retornos são finalizações cujo motivo da consulta é Retorno. Média diária = finalizações ÷ dias corridos do período, incluindo os dois extremos. |
+| Animais cadastrados | Novos = registros com data de cadastro no período, inclusive os desativados posteriormente. Ativos e situação vacinal representam a data da geração. Para cada animal, considera-se a previsão da última aplicação de cada vacina. Uma previsão anterior a hoje indica dose vencida. As categorias mostram ausência de atraso registrado ou ausência de previsão, sem atestar cobertura vacinal completa. Cadastros legados sem data aparecem em coluna própria. O filtro veterinário não se aplica ao cadastro de animais. |
+| Consultas | Usa a data programada e a situação registrada. Total de agendamentos inclui todas as situações, inclusive canceladas. Percentual = contagem da situação ÷ total. Compara com o intervalo imediatamente anterior de igual duração. Variação = (atual − anterior) ÷ anterior. Base anterior zero exibe travessão e o total vazio usa 0%. Faltas não são inferidas. |
+| Financeiro | Usa a data do recebimento e as tarifas e os procedimentos da cobrança paga. Quantidade soma itens cobrados. Receita total soma cada pagamento uma vez. Ticket por serviço = receita do serviço ÷ quantidade de itens. Ticket total = receita ÷ quantidade de pagamentos, arredondado ao centavo. Sem pagamentos, o ticket total exibe travessão. |
 
 ## Rastreabilidade
 
@@ -191,7 +198,6 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 | REQ 14 | /financeiro (Pagamentos), /inicio | GET /api/financeiro/cobrancas, PATCH e POST /api/financeiro/cobrancas/:id, GET /api/financeiro/cobrancas/:id/recibo, PUT /api/financeiro/tarifa | FaturamentoService | Financeiro — REQs 14 e 15 |
 | REQ 15 | /financeiro (Financeiro) | GET /api/financeiro/dashboard?periodo= | DashboardService | Indicadores, filtros e permissões |
 | REQ 16 | `/notificacoes`, `/confirmar-consulta` | GET/PATCH/POST `/api/notificacoes`, POST `/api/confirmar-consulta` | NotificationService, NotificacoesSqlite, SMTP, rotina periódica | REQ 16 — Notificações e confirmação |
+| REQ 17 | `/relatorios` | GET/POST `/api/relatorios`, POST `/api/relatorios/exportar` | ReportEngine, RelatoriosSqlite, FinanceiroSqlite, PDFKit e CSV | REQ 17 — Relatórios gerenciais |
 
 Os testes estão em `tests/servicos.test.ts` e rodam com `npm test`.
-
-O REQ 17 tem telas de referência no [protótipo](prototipo/index.html). Ainda não tem rotas de aplicação, API, serviços ou testes de implementação identificados.

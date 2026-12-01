@@ -72,7 +72,7 @@ export interface TutorRepository {
 
 export interface AnimalRepository {
   buscarPorId(id: number): Animal | null;
-  criar(tutorId: number, dados: DadosAnimal): number;
+  criar(tutorId: number, dados: DadosAnimal, cadastradoEm: string): number;
   atualizar(id: number, dados: DadosAnimal): void;
   excluir(id: number): void;
   total(): number;

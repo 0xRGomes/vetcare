@@ -161,11 +161,19 @@ CREATE TABLE IF NOT EXISTS pagamentos (
   data TEXT NOT NULL, instante TEXT NOT NULL,
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id), responsavel TEXT NOT NULL
 ) STRICT;
+CREATE TABLE IF NOT EXISTS relatorios_gerados (
+  id INTEGER PRIMARY KEY,
+  gerado_em TEXT NOT NULL,
+  autor TEXT NOT NULL,
+  resultado TEXT NOT NULL CHECK(json_valid(resultado)),
+  formato TEXT CHECK(formato IN ('PDF','CSV'))
+);
 CREATE INDEX IF NOT EXISTS ix_consultas_animal_data ON consultas(animal_id, data);
 `;
 
 /** Colunas acrescentadas depois da primeira versão: [tabela, coluna, definição]. */
 export const COLUNAS_NOVAS: [string, string, string][] = [
+  ["animais", "cadastrado_em", "TEXT"],
   ["usuarios", "senha_provisoria", "INTEGER NOT NULL DEFAULT 0"],
   ["usuarios", "ultimo_acesso", "TEXT"],
   ["usuarios", "versao_sessao", "INTEGER NOT NULL DEFAULT 0"],

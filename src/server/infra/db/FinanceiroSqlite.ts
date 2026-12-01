@@ -85,6 +85,12 @@ export class FinanceiroSqlite implements FinanceiroRepository {
     this.db.prepare("INSERT INTO tarifa_consulta VALUES(1,?) ON CONFLICT(id) DO UPDATE SET valor=excluded.valor").run(valor);
     this.db.prepare("UPDATE cobrancas SET tarifa=? WHERE tarifa IS NULL").run(valor);
   }
+  recebidas(de: string, ate: string, veterinario: number | null, especie: string | null) {
+    return this.db.prepare(consulta + `
+      JOIN consultas q ON q.id=c.consulta_id JOIN animais a ON a.id=q.animal_id
+      WHERE p.data BETWEEN ? AND ? AND (? IS NULL OR q.profissional_id=?) AND (? IS NULL OR a.especie=?)
+      ORDER BY c.consulta_id`).all(de, ate, veterinario, veterinario, especie, especie).map(mapear);
+  }
   listar() {
     return this.db
       .prepare(consulta + " ORDER BY c.data DESC,c.consulta_id DESC")

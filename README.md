@@ -3,7 +3,7 @@
 Sistema de gestão para clínica veterinária — **em desenvolvimento para a Etapa Final**.
 Disciplina Engenharia de Software I · Instituto de Computação · UFBA · Profa. Dra. Larissa Barbosa Leôncio Pinheiro.
 
-A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com o financeiro, chegou a 14 requisitos. A recuperação de senha elevou a cobertura a 15 requisitos. Com as notificações por e-mail, são **16 de 17 requisitos (94,1%)**.
+A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com o financeiro, chegou a 14 requisitos. A recuperação de senha elevou a cobertura a 15 requisitos. As notificações por e-mail elevaram a cobertura a 16 requisitos. Com os relatórios gerenciais, são **17 de 17 requisitos (100%) no escopo acadêmico**, sujeito à limitação de canal documentada na [ADR-016](docs/adrs/ADR-016-notificacoes-por-email.md).
 
 | Requisito | Funcionalidade | Tela | Situação na contribuição |
 | --- | --- | --- | --- |
@@ -23,6 +23,7 @@ A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etap
 | REQ 14 | Registrar pagamento e emitir recibo | /financeiro | Implementado |
 | REQ 15 | Dashboard financeiro | /financeiro (administrador) | Implementado |
 | REQ 16 | Notificar tutor por e-mail e confirmar consulta | `/notificacoes` e `/confirmar-consulta` | Implementado no escopo acadêmico |
+| REQ 17 | Gerar relatórios gerenciais | `/relatorios` | Implementado |
 
 Acompanhe os 17 requisitos, os critérios de aceite e a rastreabilidade no [documento geral da Etapa Final](docs/requisitos.md). O [registro da Sprint](docs/requisitos-sprint.md) documenta a entrega histórica da Etapa 2.
 
@@ -107,6 +108,12 @@ Para trabalhar com a rotina separada, execute `npm run notificacoes`. Para proce
 O lembrete de consulta entra na fila quando faltam até 24 horas. O de vacina entra nos sete dias anteriores à próxima dose, incluindo o dia previsto. Após a primeira falha, a rotina aguarda um minuto. Após a segunda, aguarda cinco minutos. A terceira falha requer reenvio manual. Uma reserva abandonada por cinco minutos fica com falha e requer revisão. A fila registra o aceite SMTP no Mailpit local. Esse ambiente captura os e-mails para demonstração.
 
 Para demonstrar o fluxo, use um tutor com e-mail preenchido. Agendamento com link de confirmação e cancelamento são avisos operacionais. Somente os lembretes dependem do checkbox no cadastro do tutor. As quatro regras globais começam ativas quando criadas no banco. Alterações administrativas são preservadas nas reinicializações. Agende uma consulta futura, aguarde a rotina e abra a mensagem no Mailpit. Abra o link numa janela sem login e clique em **Confirmar consulta**. Confira o estado na agenda e faça o check-in no dia. Cancele outra consulta futura para conferir o respectivo aviso. Registre uma vacina com próxima dose em sete dias para conferir seu lembrete. A administração configura os tipos em **Notificações** e a recepção consulta ou reenvia falhas. O escopo acadêmico usa somente e-mail, conforme a [ADR-016](docs/adrs/ADR-016-notificacoes-por-email.md).
+
+## Relatórios gerenciais
+
+Entre como administrador e abra **Relatórios**. Selecione Atendimentos, Animais cadastrados, Consultas ou Financeiro. Informe as datas de início e fim e aplique os filtros de espécie e, quando disponível, veterinário. Gere a prévia e baixe PDF ou CSV. Os arquivos usam o resultado que aparece na prévia, incluindo filtros e totais. **Gerados recentemente** mostra as últimas oito prévias com autor, período e último formato exportado.
+
+Para demonstrar com resultados preenchidos, cadastre um animal, finalize um atendimento e registre seu pagamento. Gere os relatórios para as datas desses eventos. Compare as consultas com o período anterior. Consulte as [fórmulas e adaptações do protótipo](docs/requisitos.md#req-17--gerar-relatórios-gerenciais).
 
 ## Arquitetura
 
