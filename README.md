@@ -3,7 +3,7 @@
 Sistema de gestão para clínica veterinária — **em desenvolvimento para a Etapa Final**.
 Disciplina Engenharia de Software I · Instituto de Computação · UFBA · Profa. Dra. Larissa Barbosa Leôncio Pinheiro.
 
-A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com o financeiro, chegou a 14 requisitos. A recuperação de senha eleva a cobertura para **15 de 17 requisitos (88,2%)**.
+A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com o financeiro, chegou a 14 requisitos. A recuperação de senha elevou a cobertura a 15 requisitos. Com as notificações por e-mail, são **16 de 17 requisitos (94,1%)**.
 
 | Requisito | Funcionalidade | Tela | Situação na contribuição |
 | --- | --- | --- | --- |
@@ -22,6 +22,7 @@ A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etap
 | REQ 13 | Emitir prescrição | Atendimento e prontuário → PDF | Implementado |
 | REQ 14 | Registrar pagamento e emitir recibo | /financeiro | Implementado |
 | REQ 15 | Dashboard financeiro | /financeiro (administrador) | Implementado |
+| REQ 16 | Notificar tutor por e-mail e confirmar consulta | `/notificacoes` e `/confirmar-consulta` | Implementado no escopo acadêmico |
 
 Acompanhe os 17 requisitos, os critérios de aceite e a rastreabilidade no [documento geral da Etapa Final](docs/requisitos.md). O [registro da Sprint](docs/requisitos-sprint.md) documenta a entrega histórica da Etapa 2.
 
@@ -97,6 +98,16 @@ Em outro terminal, execute `npm run dev`. Após o envio, a administração vê u
 
 Para demonstrar a recuperação, saia do VetCare, selecione **Esqueci minha senha**, informe o e-mail e abra a mensagem mais recente no Mailpit. Defina a nova senha pelo link e entre novamente. Se o SMTP falhar durante um cadastro, restabeleça o Mailpit e use **Gerar nova senha provisória** no cadastro existente.
 
+## Notificações e confirmação de consultas
+
+Inicie o Mailpit separadamente e execute `npm run dev`. Esse comando inicia o Next.js e a rotina de notificações no mesmo terminal. Use **Ctrl+C** para encerrar ambos. Os processos compartilham o `VETCARE_DB`, o `APP_BASE_URL` e a configuração SMTP da aplicação.
+
+Para trabalhar com a rotina separada, execute `npm run notificacoes`. Para processar a fila uma vez, execute `npm run notificacoes -- --uma-vez`. A rotina verifica a fila ao iniciar e a cada 30 segundos. Em **Notificações**, um aviso em **Na fila** aguarda processamento. **Enviada** indica aceite SMTP.
+
+O lembrete de consulta entra na fila quando faltam até 24 horas. O de vacina entra nos sete dias anteriores à próxima dose, incluindo o dia previsto. Após a primeira falha, a rotina aguarda um minuto. Após a segunda, aguarda cinco minutos. A terceira falha requer reenvio manual. Uma reserva abandonada por cinco minutos fica com falha e requer revisão. A fila registra o aceite SMTP no Mailpit local. Esse ambiente captura os e-mails para demonstração.
+
+Para demonstrar o fluxo, use um tutor com e-mail preenchido. Agendamento com link de confirmação e cancelamento são avisos operacionais. Somente os lembretes dependem do checkbox no cadastro do tutor. As quatro regras globais começam ativas quando criadas no banco. Alterações administrativas são preservadas nas reinicializações. Agende uma consulta futura, aguarde a rotina e abra a mensagem no Mailpit. Abra o link numa janela sem login e clique em **Confirmar consulta**. Confira o estado na agenda e faça o check-in no dia. Cancele outra consulta futura para conferir o respectivo aviso. Registre uma vacina com próxima dose em sete dias para conferir seu lembrete. A administração configura os tipos em **Notificações** e a recepção consulta ou reenvia falhas. O escopo acadêmico usa somente e-mail, conforme a [ADR-016](docs/adrs/ADR-016-notificacoes-por-email.md).
+
 ## Arquitetura
 
 Monolito modular em camadas ([ADR-005](docs/adrs/ADR-005-monolito-modular.md)), implementado como uma única aplicação Next.js em TypeScript com banco relacional SQLite ([ADR-009](docs/adrs/ADR-009-tecnologias-de-implementacao.md)).
@@ -152,5 +163,5 @@ A finalização grava a cobrança na mesma transação do atendimento. Tarifa e 
 
 - [Requisitos gerais e rastreabilidade da Etapa Final](docs/requisitos.md)
 - [Registro histórico dos requisitos da Sprint da Etapa 2](docs/requisitos-sprint.md)
-- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–015)
+- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–016)
 - [Protótipo de interface](docs/prototipo/index.html) — abra o arquivo no navegador; as telas do sistema reproduzem o protótipo em desktop e em celular

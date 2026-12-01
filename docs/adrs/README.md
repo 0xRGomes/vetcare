@@ -17,6 +17,7 @@
 | [013](ADR-013-escopo-funcional-etapa-final.md) | Seleção do escopo funcional da Etapa Final | Final | Aceito |
 | [014](ADR-014-registro-manual-de-recebimentos.md) | Registro manual de recebimentos externos | Final | Aceito |
 | [015](ADR-015-email-e-recuperacao.md) | E-mail local e recuperação de senha | Final | Aceito |
+| [016](ADR-016-notificacoes-por-email.md) | Notificações por e-mail e confirmação de consultas | Final | Aceito |
 
 As ADRs 008 a 011 registram o que mudou ou foi detalhado na Etapa 2 em relação à arquitetura da Etapa 1. Elas descrevem o que está implementado no repositório e formalizam as decisões aprovadas pelo grupo.
 

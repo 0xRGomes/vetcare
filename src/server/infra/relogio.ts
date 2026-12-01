@@ -14,10 +14,15 @@ const formatador = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 });
 
+export function horarioDaClinica(instante: Date) {
+  const p = Object.fromEntries(formatador.formatToParts(instante).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
 export const relogioDoSistema: Relogio = {
   agora() {
     const instante = new Date();
-    const p = Object.fromEntries(formatador.formatToParts(instante).map((x) => [x.type, x.value]));
-    return { data: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}`, instante };
+    const [data, hora] = horarioDaClinica(instante).split("T");
+    return { data, hora, instante };
   },
 };

@@ -15,16 +15,20 @@ export function abrirBanco(caminho = caminhoDoBanco()): DatabaseSync {
   const db = new DatabaseSync(caminho);
   // Diário de reversão padrão (sem WAL): funciona também em pastas de rede e volumes compartilhados.
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
-  db.exec(ESQUEMA);
+  atualizarEsquema(db);
+  return db;
+}
+
+export function atualizarEsquema(db: DatabaseSync): void {
   // Bancos criados por versões anteriores recebem as colunas que faltam.
   emTransacao(db, () => {
+    db.exec(ESQUEMA);
     for (const [tabela, coluna, definicao] of COLUNAS_NOVAS) {
       const existentes = db.prepare(`PRAGMA table_info(${tabela})`).all().map((c) => c.name);
       if (!existentes.includes(coluna)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`);
     }
     new FinanceiroSqlite(db).incorporarHistorico();
   });
-  return db;
 }
 
 /** Executa a função em uma transação; desfaz tudo se ela lançar erro. */

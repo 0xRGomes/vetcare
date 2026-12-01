@@ -76,13 +76,13 @@ export class TutorService {
     const email = texto(e.email, 120);
     if (nome.length < 3) throw new ErroDeValidacao("Informe o nome completo do tutor.", "nome");
     if (telefone.replace(/\D/g, "").length < 10) throw new ErroDeValidacao("Informe um telefone com DDD.", "telefone");
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroDeValidacao("Informe um e-mail válido.", "email");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroDeValidacao("Informe um e-mail válido.", "email");
     return {
       nome,
       telefone,
       email,
       endereco: texto(e.endereco, 200),
-      canalWhatsapp: e.canalWhatsapp !== false,
+      canalWhatsapp: false,
       canalEmail: e.canalEmail !== false,
     };
   }

@@ -969,3 +969,136 @@ describe("REQ 03 — Recuperar senha",()=>{
    assert.equal(db.prepare("SELECT count(*) AS n FROM recuperacao").get()!.n,0);
  });
 });
+
+describe("REQ 16 — Notificações e confirmação", () => {
+  const dados = { nome: "Tutor Teste", cpf: "123.456.789-01", telefone: "71988887777" };
+  function nova() {
+    db.prepare(
+      "UPDATE tutores SET email='tutor@example.test',canal_email=1 WHERE id=(SELECT tutor_id FROM animais WHERE id=1)",
+    ).run();
+    const data = relogio.agora().data;
+    const livre = s.agendamento.horariosDisponiveis(recepcao, 1, data, 1).horarios.find((h) => !h.ocupado && !h.passado)!;
+    return s.agendamento.agendar(recepcao, { animalId: 1, profissionalId: 1, data, hora: livre.hora });
+  }
+  const tokenDoEmail = () =>
+    mensagens
+      .find((m) => m.includes("/confirmar-consulta#"))!
+      .split("#")
+      .at(-1)!;
+
+  it("exige e-mail válido no cadastro e permite regularizar tutor antigo", () => {
+    assert.equal(
+      status(() => s.tutores.cadastrar(recepcao, dados)),
+      400,
+    );
+    const tutor = s.tutores.cadastrar(recepcao, { ...dados, email: "tutor@example.test" });
+    db.prepare("UPDATE tutores SET email='' WHERE id=?").run(tutor.id);
+    assert.equal(
+      status(() => s.tutores.atualizar(recepcao, tutor.id, dados)),
+      400,
+    );
+    assert.equal(
+      s.tutores.atualizar(recepcao, tutor.id, { ...dados, email: "novo@example.test", canalEmail: false }).email,
+      "novo@example.test",
+    );
+  });
+
+  it("persiste o agendamento e só confirma por ação explícita; permite check-in posterior", async () => {
+    const c = nova();
+    assert.ok(s.notificacoes.painel(recepcao).envios.some((e) => e.tipo === "agendamento" && e.estado === "Na fila"));
+    await s.notificacoes.processar();
+    const token = tokenDoEmail();
+    assert.equal(s.notificacoes.consultar(token).status, "Agendada");
+    const depois = montarServicos(db, { agora: () => ({ ...relogio.agora(), data: AMANHA }) }, caixa);
+    assert.equal(
+      status(() => depois.notificacoes.confirmar(token)),
+      409,
+    );
+    assert.equal(
+      status(() => s.notificacoes.confirmar("invalido")),
+      404,
+    );
+    assert.equal(s.notificacoes.confirmar(token).status, "Confirmada");
+    assert.equal(s.notificacoes.confirmar(token).status, "Confirmada");
+    assert.equal(s.agendamento.fazerCheckIn(recepcao, c.id).status, "Aguardando");
+    assert.equal(
+      status(() => s.notificacoes.confirmar(token)),
+      409,
+    );
+    assert.equal(db.prepare("SELECT hash FROM confirmacoes WHERE consulta_id=?").get(c.id)!.hash === token, false);
+  });
+
+  it("publica cancelamento, bloqueia seu link e gera lembretes uma vez", async () => {
+    const c = nova();
+    db.prepare(
+      "INSERT INTO vacinacoes(animal_id,profissional_id,veterinario,nome,aplicacao,lote,proxima_dose) VALUES(1,1,'Teste','Vacina de teste','2026-11-10','L1','2026-11-17')",
+    ).run();
+    await s.notificacoes.processar();
+    const token = tokenDoEmail();
+    s.agendamento.cancelar(recepcao, c.id);
+    assert.equal(
+      status(() => s.notificacoes.confirmar(token)),
+      409,
+    );
+    await s.notificacoes.processar();
+    await s.notificacoes.processar();
+    for (const assunto of ["Consulta cancelada", "Lembrete de vacinação"])
+      assert.equal(mensagens.filter((m) => m.split("\n")[1] === assunto).length, 1);
+    assert.ok(mensagens.some((m) => m.includes("Lembrete de consulta")));
+  });
+
+  it("reagenda falhas com espera, limita permissões e permite reenvio manual", async () => {
+    let instante = +relogio.agora().instante;
+    const alternativo = { agora: () => ({ ...relogio.agora(), instante: new Date(instante) }) };
+    const falha = montarServicos(db, alternativo, {
+      async enviar() {
+        throw new Error("SMTP");
+      },
+    });
+    s.notificacoes.configurar(admin, "consulta", false);
+    nova();
+    await falha.notificacoes.processar();
+    await falha.notificacoes.processar();
+    let envio = s.notificacoes.painel(admin).envios[0];
+    assert.equal(envio.estado, "Falhou");
+    assert.equal(envio.tentativas, 1);
+    instante += 60000;
+    await falha.notificacoes.processar();
+    instante += 300000;
+    await falha.notificacoes.processar();
+    envio = s.notificacoes.painel(admin).envios[0];
+    assert.equal(envio.tentativas, 3);
+    assert.equal(
+      status(() => s.notificacoes.painel(veterinario)),
+      403,
+    );
+    assert.equal(
+      status(() => s.notificacoes.reenviar(veterinario, envio.id)),
+      403,
+    );
+    assert.equal(
+      status(() => s.notificacoes.configurar(recepcao, "consulta", true)),
+      403,
+    );
+    s.notificacoes.reenviar(recepcao, envio.id);
+    await s.notificacoes.processar();
+    assert.equal(s.notificacoes.painel(admin).envios[0].estado, "Enviada");
+    assert.equal(
+      status(() => s.notificacoes.reenviar(recepcao, envio.id)),
+      409,
+    );
+  });
+});
+
+it("REQ 16 — envia avisos operacionais sem a preferência de lembretes", async () => {
+  db.prepare("UPDATE tutores SET email='ana@example.test',canal_email=0 WHERE id=(SELECT tutor_id FROM animais WHERE id=1)").run();
+  const data = relogio.agora().data;
+  const horario = s.agendamento.horariosDisponiveis(recepcao, 1, data, 1).horarios.find(h => !h.ocupado && !h.passado)!;
+  const marcada = s.agendamento.agendar(recepcao, { animalId: 1, profissionalId: 1, data, hora: horario.hora });
+  await s.notificacoes.processar();
+  assert.ok(mensagens.some(m => m.startsWith("ana@example.test\nConsulta agendada") && m.includes("/confirmar-consulta#")));
+  assert.ok(!mensagens.some(m => m.startsWith("ana@example.test\nLembrete")));
+  s.agendamento.cancelar(recepcao, marcada.id);
+  await s.notificacoes.processar();
+  assert.ok(mensagens.some(m => m.startsWith("ana@example.test\nConsulta cancelada")));
+});

@@ -4,11 +4,12 @@
 import { ErroAcessoNegado } from "@/server/domain/erros";
 import type { Perfil, Sessao } from "@/server/domain/modelos";
 
-export type Modulo = "usuarios" | "tutores-e-animais" | "veterinarios" | "agenda" | "clinica" | "pagamentos" | "dashboard";
+export type Modulo = "usuarios" | "tutores-e-animais" | "veterinarios" | "agenda" | "clinica" | "pagamentos" | "dashboard" | "notificacoes";
 export type Nivel = "registrar" | "total" | "leitura" | "propria-agenda" | "sem-acesso";
 export type Acao = "ler" | "escrever";
 
 export const ROTULO_DO_MODULO: Record<Modulo, string> = {
+  notificacoes: "Notificações",
   usuarios: "Usuários e perfis",
   "tutores-e-animais": "Tutores e animais",
   veterinarios: "Veterinários",
@@ -19,6 +20,7 @@ export const ROTULO_DO_MODULO: Record<Modulo, string> = {
 };
 
 export const MATRIZ_DE_PERMISSOES: Record<Modulo, Record<Perfil, Nivel>> = {
+  notificacoes: { ADMINISTRADOR: "total", RECEPCIONISTA: "registrar", VETERINARIO: "sem-acesso" },
   pagamentos: { ADMINISTRADOR: "total", RECEPCIONISTA: "registrar", VETERINARIO: "sem-acesso" },
   dashboard: { ADMINISTRADOR: "total", RECEPCIONISTA: "sem-acesso", VETERINARIO: "sem-acesso" },
   clinica: { ADMINISTRADOR: "leitura", RECEPCIONISTA: "sem-acesso", VETERINARIO: "total" },

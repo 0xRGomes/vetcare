@@ -98,6 +98,52 @@ CREATE TABLE IF NOT EXISTS vacinacoes (
   proxima_dose TEXT,
   UNIQUE(animal_id, nome COLLATE NOCASE, aplicacao, lote COLLATE NOCASE)
 );
+CREATE TABLE IF NOT EXISTS regras_notificacao (
+  tipo TEXT PRIMARY KEY,
+  ativa INTEGER NOT NULL CHECK (ativa IN (0,1))
+);
+INSERT OR IGNORE INTO regras_notificacao VALUES ('agendamento',1),('cancelamento',1),('consulta',1),('vacina',1);
+
+CREATE TABLE IF NOT EXISTS notificacoes (
+  id INTEGER PRIMARY KEY,
+  tipo TEXT NOT NULL REFERENCES regras_notificacao(tipo),
+  consulta_id INTEGER REFERENCES consultas(id),
+  vacina_id INTEGER REFERENCES vacinacoes(id),
+  estado TEXT NOT NULL DEFAULT 'Na fila',
+  tentativas INTEGER NOT NULL DEFAULT 0,
+  disponivel_em INTEGER NOT NULL DEFAULT 0,
+  criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(tipo,consulta_id),
+  UNIQUE(tipo,vacina_id)
+);
+CREATE INDEX IF NOT EXISTS ix_notificacoes_fila ON notificacoes(estado,disponivel_em);
+
+CREATE TABLE IF NOT EXISTS confirmacoes (
+  consulta_id INTEGER PRIMARY KEY REFERENCES consultas(id),
+  hash TEXT NOT NULL UNIQUE,
+  destino TEXT NOT NULL
+);
+
+DROP TRIGGER IF EXISTS notificar_nova_consulta;
+DROP TRIGGER IF EXISTS notificar_cancelamento;
+
+CREATE TRIGGER IF NOT EXISTS enfileirar_nova_consulta AFTER INSERT ON consultas
+WHEN NEW.status='Agendada' AND NEW.criado_por IS NOT NULL AND length(NEW.criado_em)>10
+BEGIN
+  INSERT OR IGNORE INTO notificacoes(tipo,consulta_id)
+  SELECT 'agendamento',NEW.id FROM animais a JOIN tutores t ON t.id=a.tutor_id
+  WHERE a.id=NEW.animal_id AND t.ativo=1 AND trim(t.email)<>''
+    AND (SELECT ativa FROM regras_notificacao WHERE tipo='agendamento')=1;
+END;
+CREATE TRIGGER IF NOT EXISTS enfileirar_cancelamento AFTER UPDATE OF status ON consultas
+WHEN NEW.status='Cancelada' AND OLD.status<>'Cancelada'
+BEGIN
+  INSERT OR IGNORE INTO notificacoes(tipo,consulta_id)
+  SELECT 'cancelamento',NEW.id FROM animais a JOIN tutores t ON t.id=a.tutor_id
+  WHERE a.id=NEW.animal_id AND t.ativo=1 AND trim(t.email)<>''
+    AND (SELECT ativa FROM regras_notificacao WHERE tipo='cancelamento')=1;
+END;
+
 CREATE TABLE IF NOT EXISTS recuperacao (usuario INTEGER PRIMARY KEY REFERENCES usuarios(id), hash TEXT UNIQUE NOT NULL, validade INTEGER NOT NULL, versao INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS invalidar_recuperacao AFTER UPDATE OF senha_hash,email ON usuarios WHEN OLD.senha_hash <> NEW.senha_hash OR OLD.email <> NEW.email BEGIN DELETE FROM recuperacao WHERE usuario=NEW.id; END;
 CREATE TABLE IF NOT EXISTS pedidos_recuperacao (chave TEXT PRIMARY KEY, inicio INTEGER NOT NULL, quantidade INTEGER NOT NULL);

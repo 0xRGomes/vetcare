@@ -1,6 +1,6 @@
 # Requisitos funcionais — Etapa Final
 
-A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. O financeiro atingiu a meta mínima de 14/17. Com a recuperação de senha são **15 de 17 requisitos implementados (88,2%)** e **2 pendentes**.
+A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. O financeiro atingiu a meta mínima de 14/17. Com notificações por e-mail são **16 de 17 requisitos implementados (94,1%)**. Relatórios gerenciais permanecem pendentes.
 
 | Meta | Requisitos completos | Percentual |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Atualize a situação, a etapa da entrega e a rastreabilidade de cada requisito 
 | 13 | Emitir prescrição | Implementado | Final · Clínico |
 | 14 | Registrar pagamento | Implementado | Final · Financeiro |
 | 15 | Dashboard financeiro | Implementado | Final · Financeiro |
-| 16 | Notificar tutor | Pendente | — |
+| 16 | Notificar tutor | Implementado no escopo por e-mail | Final · Notificações |
 | 17 | Gerar relatórios gerenciais | Pendente | — |
 
 ## Critérios de aceite e evidências
@@ -165,7 +165,7 @@ A lista do período inclui a cobrança se a consulta ou o recebimento pertencer 
 
 ### REQ 16 — Notificar tutor
 
-Enviar avisos de consulta e vacinação por WhatsApp e e-mail conforme o protótipo, com processamento assíncrono previsto na [ADR-007](adrs/ADR-007-notificacoes-assincronas.md). Confirmar os gatilhos, canais exigidos e critérios de entrega.
+O tutor com e-mail cadastrado recebe avisos operacionais de agendamento com link de confirmação e cancelamento quando as regras correspondentes estão ativas. O lembrete de consulta a 24 horas e o da próxima dose a sete dias também exigem a preferência de lembretes ativa. A fila persistida registra as tentativas e permite o reenvio de falhas aos perfis autorizados. O link do agendamento permite confirmar uma consulta futura por ação explícita, com atualização da agenda e check-in independente. O canal exclusivo no escopo acadêmico é e-mail, conforme a [ADR-016](adrs/ADR-016-notificacoes-por-email.md).
 
 ### REQ 17 — Gerar relatórios gerenciais
 
@@ -190,7 +190,8 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 | REQ 13 | Atendimento e prontuário → Prescrições | GET `/api/atendimentos/:id/prescricao` | `PrescriptionEngine.emitirPdf` | Campos obrigatórios, finalização, PDF e acesso |
 | REQ 14 | /financeiro (Pagamentos), /inicio | GET /api/financeiro/cobrancas, PATCH e POST /api/financeiro/cobrancas/:id, GET /api/financeiro/cobrancas/:id/recibo, PUT /api/financeiro/tarifa | FaturamentoService | Financeiro — REQs 14 e 15 |
 | REQ 15 | /financeiro (Financeiro) | GET /api/financeiro/dashboard?periodo= | DashboardService | Indicadores, filtros e permissões |
+| REQ 16 | `/notificacoes`, `/confirmar-consulta` | GET/PATCH/POST `/api/notificacoes`, POST `/api/confirmar-consulta` | NotificationService, NotificacoesSqlite, SMTP, rotina periódica | REQ 16 — Notificações e confirmação |
 
 Os testes estão em `tests/servicos.test.ts` e rodam com `npm test`.
 
-Os REQs 16 e 17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.
+O REQ 17 tem telas de referência no [protótipo](prototipo/index.html). Ainda não tem rotas de aplicação, API, serviços ou testes de implementação identificados.

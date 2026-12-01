@@ -27,9 +27,10 @@ export function useCasca(): Contexto {
   return ctx;
 }
 
-type Chave = "inicio" | "agenda" | "novo" | "tutores" | "veterinarios" | "usuarios" | "financeiro" | "pagamentos";
+type Chave = "inicio" | "agenda" | "novo" | "tutores" | "veterinarios" | "usuarios" | "financeiro" | "pagamentos" | "notificacoes";
 
 const ITENS: Record<Chave, { rotulo: string; curto: string; href: string; icone: string }> = {
+  notificacoes: { rotulo: "Notificações", curto: "Notificações", href: "/notificacoes", icone: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" },
   financeiro: { rotulo: "Financeiro", curto: "Financeiro", href: "/financeiro", icone: CAMINHOS.financeiro },
   pagamentos: { rotulo: "Pagamentos", curto: "Pagamentos", href: "/financeiro", icone: CAMINHOS.financeiro },
   inicio: { rotulo: "Início", curto: "Início", href: "/inicio", icone: CAMINHOS.inicio },
@@ -48,6 +49,7 @@ function itensDoMenu(p: Permissoes): Chave[] {
   chaves.push("tutores");
   chaves.push("veterinarios");
   if (p.pagamentos) chaves.push(p.dashboard ? "financeiro" : "pagamentos");
+  if (p.agendar) chaves.push("notificacoes");
   if (p.usuarios) chaves.push("usuarios");
   return chaves;
 }
@@ -57,6 +59,7 @@ function ativa(caminho: string): Chave {
   if (caminho.startsWith("/agenda") || caminho.startsWith("/atendimentos/")) return "agenda";
   if (caminho.startsWith("/tutores") || caminho.startsWith("/prontuarios/")) return "tutores";
   if (caminho.startsWith("/veterinarios")) return "veterinarios";
+  if (caminho.startsWith("/notificacoes")) return "notificacoes";
   if (caminho.startsWith("/usuarios")) return "usuarios";
   return "inicio";
 }
@@ -141,7 +144,7 @@ export function Casca({ sessao, permissoes, children }: { sessao: Sessao; permis
 function AbasDoCelular({ chaves, atual, sessao, perfil }: { chaves: Chave[]; atual: Chave; sessao: Sessao; perfil: string }) {
   const [aberto, setAberto] = useState(false);
   // Como no protótipo: o que não cabe na barra fica no painel "Mais", junto com "Sair".
-  const noPainel: Chave[] = ["novo", "veterinarios", "usuarios", "financeiro", "pagamentos"];
+  const noPainel: Chave[] = ["novo", "veterinarios", "usuarios", "financeiro", "pagamentos", "notificacoes"];
   const abas = chaves.filter((k) => !noPainel.includes(k));
   const mais = chaves.filter((k) => noPainel.includes(k));
   const emMais = mais.includes(atual);

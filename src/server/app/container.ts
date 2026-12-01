@@ -13,7 +13,7 @@ import { PrescriptionEngine } from "./prontuario/PrescriptionEngine";
 import { VaccineManager } from "./prontuario/VaccineManager";
 import { auditoriaClinica } from "./prontuario/auditoria";
 import type { DatabaseSync } from "node:sqlite";
-import { abrirBanco } from "@/server/infra/db/conexao";
+import { abrirBanco, atualizarEsquema } from "@/server/infra/db/conexao";
 import { bancoVazio, carregarDadosIniciais } from "@/server/infra/db/dados-iniciais";
 import {
   SqliteAnimalRepository,
@@ -25,7 +25,9 @@ import {
   SqliteUsuarioRepository,
 } from "@/server/infra/db/repositorios";
 import type { Relogio } from "@/server/domain/repositorios";
-import { relogioDoSistema } from "@/server/infra/relogio";
+import { NotificationService } from "./notificacoes/NotificationService";
+import { NotificacoesSqlite } from "@/server/infra/db/NotificacoesSqlite";
+import { horarioDaClinica, relogioDoSistema } from "@/server/infra/relogio";
 import { emissorJwt } from "@/server/infra/security/jwt";
 import { hashScrypt } from "@/server/infra/security/senha";
 import { AgendaQueryEngine } from "./agendamento/AgendaQueryEngine";
@@ -50,6 +52,9 @@ function banco(): DatabaseSync {
       carregarDadosIniciais(db, relogioDoSistema.agora().data);
     }
     global.__vetcareDb = db;
+  } else {
+    // A conexão pode ter sobrevivido a uma atualização de esquema durante o desenvolvimento.
+    atualizarEsquema(global.__vetcareDb);
   }
   return global.__vetcareDb;
 }
@@ -75,6 +80,7 @@ export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSis
   const auditar = auditoriaClinica(auditoria, relogio);
   return {
     rbac,
+    notificacoes: new NotificationService(new NotificacoesSqlite(db), rbac, relogio, email, process.env.APP_BASE_URL || "http://localhost:3000", horarioDaClinica),
     recuperacao: new RecuperacaoService(new RecuperacaoSqlite(db),usuarios,hashScrypt,transacao,relogio,email,process.env.APP_BASE_URL || "http://localhost:3000"),
     faturamento,
     dashboard: new DashboardService(repoFinanceiro,rbac,relogio),

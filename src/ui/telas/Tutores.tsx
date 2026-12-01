@@ -37,8 +37,6 @@ function mascaraTelefone(valor: string): string {
 }
 
 function canais(t: Tutor): string {
-  if (t.canalWhatsapp && t.canalEmail) return "WhatsApp e e-mail";
-  if (t.canalWhatsapp) return "WhatsApp";
   return t.canalEmail ? "E-mail" : "Não recebe lembretes";
 }
 
@@ -63,8 +61,8 @@ function FormTutor({ tutor, celular, aoSalvar, aoCancelar }: { tutor: Tutor | nu
   const novo = tutor === null;
   const [f, setF] = useState(
     tutor
-      ? { nome: tutor.nome, cpf: tutor.cpf, telefone: tutor.telefone, email: tutor.email, endereco: tutor.endereco, canalWhatsapp: tutor.canalWhatsapp, canalEmail: tutor.canalEmail }
-      : { nome: "", cpf: "", telefone: "", email: "", endereco: "", canalWhatsapp: true, canalEmail: true },
+      ? { nome: tutor.nome, cpf: tutor.cpf, telefone: tutor.telefone, email: tutor.email, endereco: tutor.endereco, canalEmail: tutor.canalEmail }
+      : { nome: "", cpf: "", telefone: "", email: "", endereco: "", canalEmail: true },
   );
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -109,7 +107,7 @@ function FormTutor({ tutor, celular, aoSalvar, aoCancelar }: { tutor: Tutor | nu
       </div>
       <div className="field">
         <label className="lbl" htmlFor="tt">
-          Telefone / WhatsApp
+          Telefone
         </label>
         <input className="inp" id="tt" type="tel" inputMode="tel" autoComplete="off" placeholder="(71) 90000-0000" value={f.telefone} onChange={(e) => texto("telefone", mascaraTelefone(e.target.value))} />
       </div>
@@ -117,7 +115,7 @@ function FormTutor({ tutor, celular, aoSalvar, aoCancelar }: { tutor: Tutor | nu
         <label className="lbl" htmlFor="te">
           E-mail
         </label>
-        <input className="inp" id="te" type="email" inputMode="email" autoComplete="off" placeholder="nome@email.com" value={f.email} onChange={(e) => texto("email", e.target.value)} />
+        <input className="inp" id="te" type="email" required inputMode="email" autoComplete="off" placeholder="nome@email.com" value={f.email} onChange={(e) => texto("email", e.target.value)} />
       </div>
     </>
   );
@@ -130,21 +128,10 @@ function FormTutor({ tutor, celular, aoSalvar, aoCancelar }: { tutor: Tutor | nu
     </div>
   );
   const lembretes = (
-    <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-      <legend className="lbl" style={{ marginBottom: 8, padding: 0 }}>
-        {celular ? "Receber lembretes por" : "Receber lembretes de consultas e vacinas por"}
-      </legend>
-      <div style={celular ? undefined : { display: "flex", gap: 20, flexWrap: "wrap" }}>
-        <label className="check">
-          <input type="checkbox" checked={f.canalWhatsapp} onChange={(e) => setF({ ...f, canalWhatsapp: e.target.checked })} />
-          WhatsApp
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={f.canalEmail} onChange={(e) => setF({ ...f, canalEmail: e.target.checked })} />
-          E-mail
-        </label>
-      </div>
-    </fieldset>
+    <label className="check">
+      <input type="checkbox" checked={f.canalEmail} onChange={(e) => setF({ ...f, canalEmail: e.target.checked })} />
+      Receber lembretes de consultas e vacinação por e-mail
+    </label>
   );
   const alerta = erro && (
     <span role="alert" className="alert">
@@ -534,7 +521,7 @@ export function Tutores() {
                   <dl className="dl col">
                     <dt>CPF</dt>
                     <dd>{t.cpf}</dd>
-                    <dt>Telefone / WhatsApp</dt>
+                    <dt>Telefone</dt>
                     <dd>
                       <a href={`tel:${t.telefone.replace(/\D/g, "")}`}>{t.telefone}</a>
                     </dd>
@@ -697,7 +684,7 @@ export function Tutores() {
               <dd>{t.cpf}</dd>
             </div>
             <div>
-              <dt>Telefone / WhatsApp</dt>
+              <dt>Telefone</dt>
               <dd>{t.telefone}</dd>
             </div>
             <div>
