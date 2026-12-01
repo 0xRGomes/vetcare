@@ -1,6 +1,6 @@
 # Requisitos funcionais — Etapa Final
 
-A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. Com o financeiro, são **14 de 17 requisitos implementados (82,4%)** e **3 pendentes**, conforme a [ADR-013](adrs/ADR-013-escopo-funcional-etapa-final.md).
+A [Etapa 2](requisitos-sprint.md) entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento elevou a cobertura a 8/17. O módulo clínico elevou a cobertura a 12/17. O financeiro atingiu a meta mínima de 14/17. Com a recuperação de senha são **15 de 17 requisitos implementados (88,2%)** e **2 pendentes**.
 
 | Meta | Requisitos completos | Percentual |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Atualize a situação, a etapa da entrega e a rastreabilidade de cada requisito 
 | --- | --- | --- | --- |
 | 01 | Manter usuário | Implementado | 2 |
 | 02 | Autenticar usuário | Implementado | 2 |
-| 03 | Recuperar senha | Pendente | — |
+| 03 | Recuperar senha | Implementado | Final · Autenticação |
 | 04 | Manter tutor | Implementado | 2 |
 | 05 | Manter animal | Implementado | 2 |
 | 06 | Manter veterinário | Implementado | Final |
@@ -40,7 +40,7 @@ No incremento financeiro, o Chromium percorreu agendamento, check-in, finalizaç
 O administrador inclui, altera, desativa e consulta quem acessa o sistema e com qual perfil.
 
 - Nome, e-mail e perfil são obrigatórios; o e-mail não pode se repetir. Nesta tela, o administrador cadastra perfis Administrador e Recepcionista. A conta Veterinário e sua agenda são criadas juntas na tela Veterinários (ADR-012).
-- O usuário novo recebe uma senha provisória, exibida uma única vez ao administrador, e é obrigado a definir a própria senha no primeiro acesso.
+- O usuário novo recebe uma senha provisória, enviada ao endereço cadastrado, e é obrigado a definir a própria senha no primeiro acesso.
 - "Excluir acesso" desativa o usuário e encerra a sessão dele na hora; o que ele registrou permanece. O acesso pode ser reativado.
 - O administrador pode gerar nova senha provisória, o que também desfaz o bloqueio por tentativas.
 - Ninguém altera o próprio perfil nem exclui o próprio acesso, e o sistema mantém ao menos um administrador ativo.
@@ -59,7 +59,7 @@ O usuário entra com e-mail e senha e passa a ver apenas o que seu perfil permit
 
 ### REQ 03 — Recuperar senha
 
-Solicitar recuperação por e-mail e definir nova senha pelo link de 30 minutos previsto na [ADR-006](adrs/ADR-006-autenticacao-jwt-rbac.md) e registrado como pendente na [ADR-010](adrs/ADR-010-detalhamento-da-autenticacao.md). Confirmar regras adicionais com a fonte original.
+A solicitação pública retorna a mesma resposta para qualquer endereço. Contas ativas recebem um link de uso único válido por 30 minutos. A nova senha segue a política vigente, encerra as sessões anteriores e limpa o bloqueio de login. O Chromium e o Mailpit validaram a entrega de senha provisória e do link, a troca obrigatória e o novo login. Veja a [ADR-015](adrs/ADR-015-email-e-recuperacao.md).
 
 ### REQ 04 — Manter tutor
 
@@ -86,7 +86,7 @@ A recepção cadastra, altera e exclui animais na ficha do tutor.
 A administração cadastra, consulta, altera, remove e reativa veterinários na área de gestão.
 
 - Nome, CRMV, especialidade, dias e horários de atendimento são obrigatórios; o CRMV não pode se repetir.
-- Ao cadastrar um veterinário, o sistema cria uma conta vinculada com perfil Veterinário, e-mail e senha provisória que deve ser informada ao profissional.
+- Ao cadastrar um veterinário, o sistema cria uma conta vinculada com perfil Veterinário, e-mail e senha provisória enviada ao profissional por e-mail.
 - A alteração do cadastro atualiza também o nome da conta vinculada.
 - A remoção desativa o profissional e o acesso, preserva o histórico e exige resolver consultas futuras e atendimentos em andamento. Alterações de jornada preservam o intervalo desses compromissos quando já agendados.
 - Profissionais inativos ficam fora da lista de agendamento. A administração pode consultar ativos e inativos e reativar o cadastro com o mesmo identificador e CRMV. A restauração da conta vinculada é uma escolha explícita e preserva bloqueios de login e senhas. Consultas canceladas permanecem canceladas.
@@ -177,6 +177,7 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 | --- | --- | --- | --- | --- |
 | REQ 01 | `/usuarios` | `/api/usuarios`, `/api/usuarios/:id`, `/api/usuarios/:id/ativo`, `/api/usuarios/:id/senha` | `auth`: `UsuarioService`, `RBACManager` | "REQ 01 — Manter usuário" |
 | REQ 02 | `/login`, `/senha` | `/api/auth/login`, `/api/auth/logout`, `/api/auth/sessao`, `/api/auth/senha` | `auth`: `AuthService`, `TokenSessionService`, `RBACManager` | "REQ 02 — Autenticar usuário" |
+| REQ 03 | `/recuperar`, `/redefinir` | POST `/api/auth/recuperar`, POST `/api/auth/redefinir` | RecuperacaoService, adaptador SMTP | REQ 03 — Recuperar senha |
 | REQ 04 | `/tutores` | `/api/tutores`, `/api/tutores/:id` | `cadastros`: `TutorService` | "REQ 04 — Manter tutor" |
 | REQ 05 | `/tutores` | `/api/tutores/:id/animais`, `/api/animais/:id` | `cadastros`: `AnimalService` | "REQ 05 — Manter animal" |
 | REQ 06 | `/veterinarios`, `/veterinarios/novo`, `/veterinarios/:id` | `/api/profissionais` (com `incluirInativos=1` para gestão), `/api/profissionais/:id` (PUT, DELETE, PATCH) | `cadastros`: `ProfissionalService` | "REQ 06 — Manter veterinário" |
@@ -192,4 +193,4 @@ Selecionar o tipo de relatório, filtrar por período, veterinário e espécie e
 
 Os testes estão em `tests/servicos.test.ts` e rodam com `npm test`.
 
-Os REQs 03, 16 e 17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.
+Os REQs 16 e 17 têm telas de referência no [protótipo](prototipo/index.html). Ainda não têm rotas de aplicação, API, serviços ou testes de implementação identificados.

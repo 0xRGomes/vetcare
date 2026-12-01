@@ -1,3 +1,4 @@
+import { enviarCredenciais, type Email } from "@/server/app/auth/Email";
 // Camada de Aplicação (app.cadastros) — REQ 06: Manter veterinário.
 
 import { horaValida } from "@/lib/datas";
@@ -26,6 +27,7 @@ export class ProfissionalService {
     private readonly transacao: TransacaoRepository,
     private readonly rbac: RBACManager,
     private readonly relogio: Relogio,
+    private readonly email: Email,
   ) {}
 
   listar(sessao: Sessao, incluirInativos = false): Profissional[] {
@@ -53,7 +55,8 @@ export class ProfissionalService {
       return profissionalId;
     });
 
-    return { profissional: this.profissionalExistente(id), senhaProvisoria };
+    await enviarCredenciais(this.email,email,senhaProvisoria);
+    return { profissional: this.profissionalExistente(id) };
   }
 
   atualizar(sessao: Sessao, id: number, entrada: Record<string, unknown>): Profissional {

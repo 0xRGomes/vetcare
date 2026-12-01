@@ -21,6 +21,16 @@ const AMANHA = "2026-11-11";
 
 let db: ReturnType<typeof abrirBanco>;
 let s: Servicos;
+let mensagens: string[];
+function senhaRecebida(resultado: object) {
+  const senha = /Senha temporária: (\S+)/.exec(mensagens.at(-1) ?? "")?.[1];
+  assert.ok(senha);
+  assert.ok(!JSON.stringify(resultado).includes(senha));
+  assert.ok(!("senhaProvisoria" in resultado));
+  return senha;
+}
+const caixa = { async enviar(destino:string, assunto:string, texto:string){mensagens.push([destino,assunto,texto].join("\n"));} };
+
 let recepcao: Sessao;
 let veterinario: Sessao;
 let admin: Sessao;
@@ -41,7 +51,8 @@ const status = (fn: () => unknown) => {
 beforeEach(async () => {
   db = abrirBanco(":memory:");
   carregarDadosIniciais(db, "2026-11-10");
-  s = montarServicos(db, relogio);
+  mensagens=[];
+  s = montarServicos(db, relogio, caixa);
   recepcao = await entrar("marina.lopes@clinica.com.br");
   veterinario = await entrar("paulo.reis@clinica.com.br");
   admin = await entrar("beatriz.santos@clinica.com.br");
@@ -53,7 +64,9 @@ describe("REQ 01 — Manter usuário", () => {
   const dados = { nome: "Joana Ribeiro", email: "Joana.Ribeiro@clinica.com.br", perfil: "RECEPCIONISTA" };
 
   it("cadastra com senha provisória, que precisa ser trocada no primeiro acesso", async () => {
-    const { usuario, senhaProvisoria } = await s.usuarios.cadastrar(admin, dados);
+    const resposta = await s.usuarios.cadastrar(admin, dados);
+    const { usuario } = resposta;
+    const senhaProvisoria = senhaRecebida(resposta);
     assert.equal(usuario.email, "joana.ribeiro@clinica.com.br");
     assert.equal(usuario.senhaProvisoria, true);
 
@@ -90,7 +103,7 @@ describe("REQ 01 — Manter usuário", () => {
   it("gera nova senha provisória e desfaz o bloqueio por tentativas", async () => {
     for (let i = 0; i < 5; i++) await assert.rejects(s.auth.autenticar(recepcao.email, "errada"));
     assert.equal(s.usuarios.painel(admin).usuarios.find((u) => u.id === recepcao.usuarioId)?.status, "Bloqueado");
-    const { senhaProvisoria } = await s.usuarios.redefinirSenha(admin, recepcao.usuarioId);
+    const senhaProvisoria = senhaRecebida(await s.usuarios.redefinirSenha(admin, recepcao.usuarioId));
     assert.equal((await s.auth.autenticar(recepcao.email, senhaProvisoria)).sessao.trocarSenha, true);
   });
 
@@ -193,7 +206,7 @@ describe("REQ 06 — Manter veterinário", () => {
     assert.equal(criado.profissional.nome, dados.nome);
     assert.ok(s.profissionais.listar(recepcao).some((p) => p.id === criado.profissional.id));
 
-    const acesso = await s.auth.autenticar(dados.email, criado.senhaProvisoria);
+    const acesso = await s.auth.autenticar(dados.email, senhaRecebida(criado));
     assert.equal(acesso.sessao.perfil, "VETERINARIO");
     assert.equal(acesso.sessao.profissionalId, criado.profissional.id);
     assert.equal(acesso.sessao.trocarSenha, true);
@@ -254,14 +267,14 @@ describe("REQ 06 — Manter veterinário", () => {
     s.profissionais.desativar(admin, criado.profissional.id);
 
     assert.ok(!s.profissionais.listar(recepcao).some((p) => p.id === criado.profissional.id));
-    await assert.rejects(s.auth.autenticar(dados.email, criado.senhaProvisoria), { status: 401 });
+    await assert.rejects(s.auth.autenticar(dados.email, senhaRecebida(criado)), { status: 401 });
     assert.equal(s.usuarios.painel(admin).usuarios.find((u) => u.email === dados.email)?.status, "Inativo");
   });
 
   it("reativa o cadastro e restaura o acesso explicitamente, preservando conta e histórico", async () => {
     const criado = await s.profissionais.cadastrar(admin, dados);
     const id = criado.profissional.id;
-    const acesso = await s.auth.autenticar(dados.email, criado.senhaProvisoria);
+    const acesso = await s.auth.autenticar(dados.email, senhaRecebida(criado));
     const pedido = { animalId: 1, profissionalId: id, data: AMANHA, hora: "09:00" };
     const consulta = s.agendamento.agendar(recepcao, pedido);
     s.agendamento.cancelar(recepcao, consulta.id);
@@ -282,12 +295,12 @@ describe("REQ 06 — Manter veterinário", () => {
     assert.equal(coluna?.consultasPorHora.get("09:00")?.[0].status, "Cancelada");
 
     assert.equal(s.profissionais.reativar(admin, id, false).ativo, true);
-    await assert.rejects(s.auth.autenticar(dados.email, criado.senhaProvisoria), { status: 401 });
+    await assert.rejects(s.auth.autenticar(dados.email, senhaRecebida(criado)), { status: 401 });
     s.profissionais.desativar(admin, id);
     const reativado = s.profissionais.reativar(admin, id, true);
     assert.equal(reativado.id, id);
     assert.equal(reativado.crmv, criado.profissional.crmv);
-    const novoAcesso = await s.auth.autenticar(dados.email, criado.senhaProvisoria);
+    const novoAcesso = await s.auth.autenticar(dados.email, senhaRecebida(criado));
     assert.equal(novoAcesso.sessao.usuarioId, acesso.sessao.usuarioId);
     assert.equal(novoAcesso.sessao.profissionalId, id);
     await assert.rejects(s.sessoes.validar(acesso.token), { status: 401 });
@@ -303,7 +316,7 @@ describe("REQ 06 — Manter veterinário", () => {
     await assert.rejects(s.auth.autenticar(dados.email, "errada"), { status: 423 });
     s.profissionais.desativar(admin, criado.profissional.id);
     s.profissionais.reativar(admin, criado.profissional.id, true);
-    await assert.rejects(s.auth.autenticar(dados.email, criado.senhaProvisoria), { status: 423 });
+    await assert.rejects(s.auth.autenticar(dados.email, senhaRecebida(criado)), { status: 423 });
   });
 
   it("protege atendimentos em andamento e aceita consultas que terminam no fim da jornada", async () => {
@@ -917,4 +930,42 @@ describe("Financeiro — REQs 14 e 15", () => {
       rmSync(pasta, { recursive: true, force: true });
     }
   });
+});
+
+describe("REQ 03 — Recuperar senha",()=>{
+ const ultimo=()=>mensagens.at(-1)!.split("#").at(-1)!;
+ it("substitui tokens, consome uma única vez e revoga sessões e bloqueios",async()=>{
+   const anterior=await s.auth.autenticar(recepcao.email,SENHA_DE_DEMONSTRACAO);
+   await s.recuperacao.solicitar(recepcao.email);
+   const antigo=ultimo();
+   await s.recuperacao.solicitar(recepcao.email);
+   const atual=ultimo();
+   await assert.rejects(s.recuperacao.redefinir(antigo,"nova-senha-123"));
+   for(let i=0;i<5;i++) await assert.rejects(s.auth.autenticar(recepcao.email,"erro"));
+   const resultados=await Promise.allSettled([1,2].map(()=>s.recuperacao.redefinir(atual,"nova-senha-123")));
+   assert.equal(resultados.filter(r=>r.status==="fulfilled").length,1);
+   await assert.rejects(s.sessoes.validar(anterior.token));
+   assert.equal((await s.auth.autenticar(recepcao.email,"nova-senha-123")).sessao.trocarSenha,false);
+ });
+ it("limita pedidos, recusa expiração e ignora contas ausentes ou inativas",async()=>{
+   await s.recuperacao.solicitar("ausente@example.test");
+   for(let i=0;i<6;i++) await s.recuperacao.solicitar(recepcao.email);
+   assert.equal(mensagens.length,5);
+   const token=ultimo();
+   const futuro=montarServicos(db,{agora:()=>({...relogio.agora(),instante:new Date(+relogio.agora().instante+1800000)})},caixa);
+   await assert.rejects(futuro.recuperacao.redefinir(token,"outra-senha"));
+   s.usuarios.desativar(admin,recepcao.usuarioId);
+   await futuro.recuperacao.solicitar(recepcao.email);
+   assert.equal(mensagens.length,5);
+   await assert.rejects(s.recuperacao.redefinir(token,"outra-senha"));
+ });
+ it("preserva cadastro após falha SMTP e descarta o link sem entrega",async()=>{
+   const falha=montarServicos(db,relogio,{async enviar(){throw new Error("SMTP indisponível");}});
+   const email="falha@example.test";
+   await assert.rejects(falha.usuarios.cadastrar(admin,{email,nome:"Teste",perfil:"RECEPCIONISTA"}),/conta está cadastrada/);
+   const usuario=s.usuarios.painel(admin).usuarios.find(u=>u.email===email)!;
+   await s.usuarios.redefinirSenha(admin,usuario.id);
+   await falha.recuperacao.solicitar(email);
+   assert.equal(db.prepare("SELECT count(*) AS n FROM recuperacao").get()!.n,0);
+ });
 });

@@ -1,3 +1,4 @@
+import { enviarCredenciais, type Email } from "@/server/app/auth/Email";
 // Camada de Aplicação (app.auth) — REQ 01: Manter usuário.
 
 import { ErroDeConflito, ErroDeValidacao, ErroNaoEncontrado } from "@/server/domain/erros";
@@ -35,6 +36,7 @@ export class UsuarioService {
     private readonly rbac: RBACManager,
     private readonly relogio: Relogio,
     private readonly transacao: TransacaoRepository,
+    private readonly email: Email,
   ) {}
 
   /** Tudo o que a tela "Usuários e perfis" exibe. */
@@ -48,8 +50,8 @@ export class UsuarioService {
     };
   }
 
-  /** Cria o usuário com uma senha provisória, devolvida uma única vez para o administrador repassar. */
-  async cadastrar(sessao: Sessao, entrada: Record<string, unknown>): Promise<{ usuario: UsuarioDTO; senhaProvisoria: string }> {
+  /** Cria o usuário com uma senha provisória, enviada ao endereço cadastrado. */
+  async cadastrar(sessao: Sessao, entrada: Record<string, unknown>): Promise<{ usuario: UsuarioDTO }> {
     this.rbac.exigir(sessao, "usuarios", "escrever");
     if (entrada.perfil === "VETERINARIO") {
       throw new ErroDeConflito("Cadastre veterinários na tela Veterinários; a conta de acesso é criada junto com o cadastro.");
@@ -58,7 +60,8 @@ export class UsuarioService {
     const senhaProvisoria = this.senhas.gerarProvisoria();
     const id = this.usuarios.criar(dados, await this.senhas.gerar(senhaProvisoria));
     this.registrar(sessao, `cadastrou o usuário ${dados.nome} (${ROTULO_PERFIL[dados.perfil]})`);
-    return { usuario: this.paraDTO(this.existente(id)), senhaProvisoria };
+    await enviarCredenciais(this.email,this.existente(id).email,senhaProvisoria);
+    return { usuario: this.paraDTO(this.existente(id)) };
   }
 
   atualizar(sessao: Sessao, id: number, entrada: Record<string, unknown>): UsuarioDTO {
@@ -102,14 +105,15 @@ export class UsuarioService {
   }
 
   /** Gera nova senha provisória (também desfaz o bloqueio por tentativas). */
-  async redefinirSenha(sessao: Sessao, id: number): Promise<{ usuario: UsuarioDTO; senhaProvisoria: string }> {
+  async redefinirSenha(sessao: Sessao, id: number): Promise<{ usuario: UsuarioDTO }> {
     this.rbac.exigir(sessao, "usuarios", "escrever");
     const usuario = this.existente(id);
     if (usuario.id === sessao.usuarioId) throw new ErroDeConflito("Para trocar a sua senha, use a opção Alterar senha.");
     const senhaProvisoria = this.senhas.gerarProvisoria();
     this.usuarios.definirSenha(id, await this.senhas.gerar(senhaProvisoria), true);
     this.registrar(sessao, `gerou nova senha provisória para ${usuario.nome}`);
-    return { usuario: this.paraDTO(this.existente(id)), senhaProvisoria };
+    await enviarCredenciais(this.email,this.existente(id).email,senhaProvisoria);
+    return { usuario: this.paraDTO(this.existente(id)) };
   }
 
   private registrar(sessao: Sessao, acao: string) {

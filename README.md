@@ -3,12 +3,13 @@
 Sistema de gestão para clínica veterinária — **em desenvolvimento para a Etapa Final**.
 Disciplina Engenharia de Software I · Instituto de Computação · UFBA · Profa. Dra. Larissa Barbosa Leôncio Pinheiro.
 
-A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com pagamentos e dashboard financeiro, o VetCare alcança **14 de 17 requisitos (82,4%)**.
+A Etapa 2 entregou **6 de 17 requisitos (35,3%)**. O primeiro incremento da Etapa Final chegou a oito requisitos. O módulo clínico elevou a cobertura a 12 requisitos. Com o financeiro, chegou a 14 requisitos. A recuperação de senha eleva a cobertura para **15 de 17 requisitos (88,2%)**.
 
 | Requisito | Funcionalidade | Tela | Situação na contribuição |
 | --- | --- | --- | --- |
 | REQ 01 | Manter usuário | `/usuarios` | Implementado |
 | REQ 02 | Autenticar usuário | `/login` e `/senha` | Implementado |
+| REQ 03 | Recuperar senha | `/recuperar` e `/redefinir` | Implementado |
 | REQ 04 | Manter tutor | `/tutores`, `/tutores/novo`, `/tutores/:id` | Implementado |
 | REQ 05 | Manter animal | `/tutores/:id/animais/novo` (ficha do tutor) | Implementado |
 | REQ 06 | Manter veterinário | `/veterinarios`, `/veterinarios/novo`, `/veterinarios/:id` | Implementado |
@@ -53,13 +54,13 @@ Os demais usuários são criados pelo administrador em **Usuários e perfis**. C
 
 ### Roteiro de demonstração
 
-1. Entre como **Administrador**. Em **Usuários e perfis**, clique em **+ Novo usuário**, escolha o perfil Recepcionista e cadastre. Anote a senha provisória exibida.
+1. Entre como **Administrador**. Em **Usuários e perfis**, clique em **+ Novo usuário**, escolha o perfil Recepcionista e cadastre. Abra a caixa Mailpit e leia a mensagem de acesso provisório.
 2. Saia e entre com o usuário novo: o sistema pede a definição da senha antes de abrir qualquer tela.
 3. Em **Tutores e animais**, clique em **+ Novo tutor**, preencha e salve. O formulário de animal abre em seguida; cadastre um animal.
 4. No cartão do animal, clique em **Agendar**. Escolha veterinário, data e um horário livre e confirme. Clicar em um horário riscado mostra o aviso de conflito.
 5. Clique em **Ver na agenda** e alterne entre **Dia**, **Semana** e **Por profissional**.
 6. Como **Recepcionista** ou **Administrador**, abra a consulta futura e confirme **Cancelar consulta**. Em **Por profissional**, consulte o registro cancelado na data e verifique que o horário pode ser agendado novamente.
-7. Como **Administrador**, abra **Veterinários**, cadastre um profissional com CRMV, especialidade, jornada e e-mail próprios e anote a senha provisória. Entre com a nova conta, defina a senha e confira a agenda restrita. Para editar ou remover o cadastro, volte ao perfil **Administrador**. A remoção exige resolver consultas futuras e atendimentos em andamento.
+7. Como **Administrador**, abra **Veterinários**, cadastre um profissional com CRMV, especialidade, jornada e e-mail próprios e consulte a senha provisória na caixa Mailpit. Entre com a nova conta, defina a senha e confira a agenda restrita. Para editar ou remover o cadastro, volte ao perfil **Administrador**. A remoção exige resolver consultas futuras e atendimentos em andamento.
 8. Na lista **Veterinários**, localize o cadastro **Inativo**, escolha **Reativar** e marque a restauração de acesso se também quiser habilitar a conta vinculada. Consultas canceladas continuam no histórico.
 
 9. Em **Início**, como recepcionista ou administrador, use **Fazer check-in** em uma consulta agendada ou confirmada do dia. Confira **Aguardando** na agenda e o indicador **Na sala de espera**. O check-in é opcional. Como **Veterinário**, abra uma consulta ativa do dia na sua **Agenda**, selecione **Ficha de atendimento** e **Iniciar atendimento**. Preencha queixa, diagnóstico e os demais dados clínicos disponíveis. Use **Salvar rascunho** para continuar depois.
@@ -80,6 +81,21 @@ O Início do veterinário adapta os cartões e a lista da Home do protótipo à 
 | `npm run db:reset` | Apaga o banco local; ele é recriado com os dados de demonstração na próxima execução |
 
 Configurações opcionais (segredo JWT, caminho do banco, fuso horário, banco sem dados de demonstração) estão em [.env.example](.env.example).
+
+## E-mail e recuperação de senha no WSL
+
+Em Linux x86-64, instale o binário publicado pelo projeto Mailpit em um diretório do usuário e inicie o serviço em um terminal próprio:
+
+```bash
+mkdir -p ~/.local/bin
+curl -fL https://github.com/axllent/mailpit/releases/latest/download/mailpit-linux-amd64.tar.gz -o /tmp/mailpit-linux-amd64.tar.gz
+tar -xzf /tmp/mailpit-linux-amd64.tar.gz -C ~/.local/bin mailpit
+~/.local/bin/mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025
+```
+
+Em outro terminal, execute `npm run dev`. Após o envio, a administração vê uma confirmação com o perfil do destinatário. A senha provisória é entregue somente por e-mail. A caixa de demonstração fica em http://127.0.0.1:8025. Para alterar os padrões, configure `SMTP_HOST` (loopback), `SMTP_PORT`, `SMTP_FROM` e `APP_BASE_URL` em `.env.local`, conforme [.env.example](.env.example). A URL base precisa ser acessível ao navegador que abrir o link. O Mailpit captura mensagens de todos os destinatários da demonstração na mesma caixa local.
+
+Para demonstrar a recuperação, saia do VetCare, selecione **Esqueci minha senha**, informe o e-mail e abra a mensagem mais recente no Mailpit. Defina a nova senha pelo link e entre novamente. Se o SMTP falhar durante um cadastro, restabeleça o Mailpit e use **Gerar nova senha provisória** no cadastro existente.
 
 ## Arquitetura
 
@@ -136,5 +152,5 @@ A finalização grava a cobrança na mesma transação do atendimento. Tarifa e 
 
 - [Requisitos gerais e rastreabilidade da Etapa Final](docs/requisitos.md)
 - [Registro histórico dos requisitos da Sprint da Etapa 2](docs/requisitos-sprint.md)
-- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–014)
+- [Registros de decisão de arquitetura (ADRs)](docs/adrs/README.md) — decisões da Etapa 1 (001–007), da Etapa 2 (008–011) e da Etapa Final (012–015)
 - [Protótipo de interface](docs/prototipo/index.html) — abra o arquivo no navegador; as telas do sistema reproduzem o protótipo em desktop e em celular

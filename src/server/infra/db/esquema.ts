@@ -98,6 +98,9 @@ CREATE TABLE IF NOT EXISTS vacinacoes (
   proxima_dose TEXT,
   UNIQUE(animal_id, nome COLLATE NOCASE, aplicacao, lote COLLATE NOCASE)
 );
+CREATE TABLE IF NOT EXISTS recuperacao (usuario INTEGER PRIMARY KEY REFERENCES usuarios(id), hash TEXT UNIQUE NOT NULL, validade INTEGER NOT NULL, versao INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS invalidar_recuperacao AFTER UPDATE OF senha_hash,email ON usuarios WHEN OLD.senha_hash <> NEW.senha_hash OR OLD.email <> NEW.email BEGIN DELETE FROM recuperacao WHERE usuario=NEW.id; END;
+CREATE TABLE IF NOT EXISTS pedidos_recuperacao (chave TEXT PRIMARY KEY, inicio INTEGER NOT NULL, quantidade INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tarifa_consulta (
   id INTEGER PRIMARY KEY CHECK(id=1), valor INTEGER NOT NULL CHECK(valor >= 0)
 ) STRICT;

@@ -53,7 +53,6 @@ function quando(iso: string | null, agora: string, separador = ", "): string {
 interface Resultado {
   destino: string;
   texto: string;
-  senha?: { nome: string; valor: string };
 }
 
 function FormUsuario({ usuario, euMesmo, celular, aoConcluir, aoCancelar }: { usuario: Usuario | null; euMesmo: boolean; celular: boolean; aoConcluir: (r: Resultado) => void; aoCancelar: () => void }) {
@@ -89,8 +88,8 @@ function FormUsuario({ usuario, euMesmo, celular, aoConcluir, aoCancelar }: { us
         await api(`/api/usuarios/${usuario.id}`, { metodo: "PUT", corpo });
         return { destino: `/usuarios/${usuario.id}`, texto: "Alterações salvas." };
       }
-      const r = await api<{ usuario: Usuario; senhaProvisoria: string }>("/api/usuarios", { metodo: "POST", corpo });
-      return { destino: `/usuarios/${r.usuario.id}`, texto: "Usuário cadastrado.", senha: { nome: r.usuario.nome, valor: r.senhaProvisoria } };
+      const r = await api<{ usuario: Usuario }>("/api/usuarios", { metodo: "POST", corpo });
+      return { destino: `/usuarios/${r.usuario.id}`, texto: `Senha provisória enviada ao ${perfilDe(r.usuario.perfil).nome.toLowerCase()} por e-mail` };
     });
   }
 
@@ -102,8 +101,8 @@ function FormUsuario({ usuario, euMesmo, celular, aoConcluir, aoCancelar }: { us
 
   const novaSenha = () =>
     executar(async () => {
-      const r = await api<{ usuario: Usuario; senhaProvisoria: string }>(`/api/usuarios/${usuario!.id}/senha`, { metodo: "POST" });
-      return { destino: `/usuarios/${usuario!.id}`, texto: "Nova senha provisória gerada.", senha: { nome: r.usuario.nome, valor: r.senhaProvisoria } };
+      const r = await api<{ usuario: Usuario }>(`/api/usuarios/${usuario!.id}/senha`, { metodo: "POST" });
+      return { destino: `/usuarios/${usuario!.id}`, texto: `Senha provisória enviada ao ${perfilDe(r.usuario.perfil).nome.toLowerCase()} por e-mail` };
     });
 
   const campos = (
@@ -150,7 +149,7 @@ function FormUsuario({ usuario, euMesmo, celular, aoConcluir, aoCancelar }: { us
           {erro}
         </span>
       )}
-      {novo && <span className="small muted">O sistema gera uma senha provisória e a mostra a você uma única vez. Informe-a ao usuário: no primeiro acesso ele define a própria senha.</span>}
+      {novo && <span className="small muted">O usuário recebe a senha provisória por e-mail e define a própria senha no primeiro acesso.</span>}
     </>
   );
 
@@ -228,7 +227,7 @@ function FormUsuario({ usuario, euMesmo, celular, aoConcluir, aoCancelar }: { us
   );
 }
 
-// A página é remontada quando o endereço muda; a mensagem de sucesso (com a senha provisória) sobrevive aqui.
+// A página é remontada quando o endereço muda; a mensagem de sucesso sobrevive aqui.
 let avisoLembrado: Resultado | null = null;
 
 export function Usuarios() {
@@ -277,13 +276,6 @@ export function Usuarios() {
       <div role="status" className="msg">
         {msg.texto}
       </div>
-      {msg.senha && (
-        <div className="senha-provisoria" role="status">
-          <span>Senha provisória de {msg.senha.nome}</span>
-          <code>{msg.senha.valor}</code>
-          <small>Anote e informe ao usuário agora: ela não será exibida de novo. No primeiro acesso ele define a própria senha.</small>
-        </div>
-      )}
     </>
   );
 

@@ -2,6 +2,7 @@
 
 // REQ 02 — Autenticar usuário
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api, mensagemDe, recarregarEm } from "../api";
 import { Cadeado } from "../icones";
@@ -67,11 +68,11 @@ export function Login() {
             <button type="submit" className={celular ? "btn" : "entrar"} disabled={enviando}>
               {enviando ? "Entrando…" : "Entrar"}
             </button>
+            <Link href="/recuperar">Esqueci minha senha</Link>
             <div className="note">
               <Cadeado />
               <span>
-                {https ? "Conexão protegida por HTTPS. " : ""}Seu acesso é definido pelo perfil: Administrador, Recepcionista ou Veterinário. Esqueceu a senha? Peça ao administrador uma nova senha
-                provisória.
+                {https ? "Conexão protegida por HTTPS. " : ""}Seu acesso é definido pelo perfil: Administrador, Recepcionista ou Veterinário.
               </span>
             </div>
           </form>

@@ -20,7 +20,6 @@ const HORARIO_INICIAL = { horaInicio: "08:00", horaFim: "17:00" };
 interface Aviso {
   destino: string;
   texto: string;
-  senha?: { nome: string; email: string; valor: string };
 }
 
 let avisoLembrado: Aviso | null = null;
@@ -63,11 +62,10 @@ function FormularioVeterinario({
     try {
       const corpo = { nome, crmv, especialidade, dias, horaInicio, horaFim, ...(novo ? { email } : {}) };
       if (novo) {
-        const resultado = await api<{ profissional: Profissional; senhaProvisoria: string }>("/api/profissionais", { metodo: "POST", corpo });
+        const resultado = await api<{ profissional: Profissional }>("/api/profissionais", { metodo: "POST", corpo });
         await aoConcluir({
           destino: `/veterinarios/${resultado.profissional.id}`,
-          texto: "Veterinário cadastrado. A conta de acesso também foi criada.",
-          senha: { nome: resultado.profissional.nome, email, valor: resultado.senhaProvisoria },
+          texto: "Senha provisória enviada ao veterinário por e-mail",
         });
       } else {
         const resultado = await api<{ profissional: Profissional }>(`/api/profissionais/${profissional.id}`, { metodo: "PUT", corpo });
@@ -266,13 +264,6 @@ export function Veterinarios() {
   const notificacoes = (
     <>
       {msg && <div role="status" className="msg">{msg.texto}</div>}
-      {msg?.senha && (
-        <div className="senha-provisoria" role="status">
-          <span>Senha provisória de {msg.senha.nome} ({msg.senha.email})</span>
-          <code>{msg.senha.valor}</code>
-          <small>Anote e informe ao veterinário agora: ela não será exibida novamente. No primeiro acesso, ele definirá a própria senha.</small>
-        </div>
-      )}
     </>
   );
 

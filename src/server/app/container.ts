@@ -1,3 +1,6 @@
+import { smtp } from "@/server/infra/email/smtp";
+import { RecuperacaoSqlite } from "@/server/infra/db/RecuperacaoSqlite";
+import { RecuperacaoService } from "./auth/RecuperacaoService";
 // Raiz de composição: liga os serviços de Aplicação às implementações de Infraestrutura.
 // É o único ponto em que a Aplicação conhece classes concretas da Infraestrutura.
 
@@ -52,7 +55,7 @@ function banco(): DatabaseSync {
 }
 
 /** Monta os serviços sobre um banco e um relógio. Os testes usam um banco em memória e um relógio fixo. */
-export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSistema) {
+export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSistema, email = smtp) {
 
   const usuarios = new SqliteUsuarioRepository(db);
   const profissionais = new SqliteProfissionalRepository(db);
@@ -72,6 +75,7 @@ export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSis
   const auditar = auditoriaClinica(auditoria, relogio);
   return {
     rbac,
+    recuperacao: new RecuperacaoService(new RecuperacaoSqlite(db),usuarios,hashScrypt,transacao,relogio,email,process.env.APP_BASE_URL || "http://localhost:3000"),
     faturamento,
     dashboard: new DashboardService(repoFinanceiro,rbac,relogio),
     async recibo(sessao: import("@/server/domain/modelos").Sessao,id: number) {
@@ -87,10 +91,10 @@ export function montarServicos(db: DatabaseSync, relogio: Relogio = relogioDoSis
     }),
     sessoes,
     auth: new AuthService(usuarios, hashScrypt, sessoes, auditoria, relogio),
-    usuarios: new UsuarioService(usuarios, profissionais, hashScrypt, auditoria, rbac, relogio, transacao),
+    usuarios: new UsuarioService(usuarios, profissionais, hashScrypt, auditoria, rbac, relogio, transacao,email),
     tutores: new TutorService(tutores, consultas, rbac, relogio),
     animais: new AnimalService(animais, tutores, consultas, rbac, relogio),
-    profissionais: new ProfissionalService(profissionais, usuarios, consultas, hashScrypt, auditoria, transacao, rbac, relogio),
+    profissionais: new ProfissionalService(profissionais, usuarios, consultas, hashScrypt, auditoria, transacao, rbac, relogio,email),
     agendamento: new AgendamentoService(consultas, animais, profissionais, conflitos, rbac, relogio, transacao),
     agenda: new AgendaQueryEngine(consultas, profissionais, tutores, animais, rbac, relogio),
   };
